@@ -18,7 +18,9 @@
 
   .home {
     position: relative; height: 100vh; min-height: 520px; overflow: hidden;
-    background: radial-gradient(90% 90% at 70% 40%, #16202c, #080b0f);
+    /* Фон темнее, чем на остальных экранах: модель рисуется каркасом в
+       7% непрозрачности, и на прежнем сером сетка кости в нём тонула. */
+    background: radial-gradient(90% 90% at 70% 40%, #0d141c, #04060a);
   }
   #hero-gl {
     position: absolute; inset: 0;
@@ -31,8 +33,8 @@
      в костной ткани. Справа модель остаётся открытой. */
   .home::after {
     content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(90deg, rgba(8,11,15,.94) 0%,
-                rgba(8,11,15,.72) 24%, rgba(8,11,15,.25) 44%, transparent 56%);
+    background: linear-gradient(90deg, rgba(4,6,10,.95) 0%,
+                rgba(4,6,10,.74) 24%, rgba(4,6,10,.26) 44%, transparent 56%);
   }
 
   .hcopy {
@@ -53,7 +55,7 @@
   }
   .hcopy .lead { font-size: clamp(16px, 1.6vw, 20px); color: #c1cad6; margin: 0 0 26px; }
 
-  .hero-modes { display: flex; gap: 4px; margin: -14px 0 10px; }
+  .hero-modes { display: flex; gap: 4px; margin: -8px 0 24px; }
   .hero-modes[hidden] { display: none; }
   .hero-modes button {
     font: inherit; font-size: 12px; padding: 5px 12px; border-radius: 999px;
@@ -64,15 +66,6 @@
   .hero-modes button.on { color: var(--accent);
     border-color: rgba(47,196,178,.45); background: rgba(47,196,178,.12); }
   @media (max-width: 760px) { .hero-modes { display: none; } }
-
-  .hero-legend {
-    display: flex; flex-wrap: wrap; gap: 7px 14px;
-    margin: 0 0 24px; font-size: 12.5px; color: var(--muted);
-  }
-  .hero-legend[hidden] { display: none; }
-  .hero-legend i { width: 9px; height: 9px; border-radius: 50%;
-    display: inline-block; margin-right: 6px; vertical-align: 0; }
-  @media (max-width: 760px) { .hero-legend { display: none; } }
 
   .facts {
     display: flex; flex-direction: column; gap: 9px;
@@ -148,8 +141,8 @@
 
   @media (max-width: 760px) {
     .home::after {
-      background: linear-gradient(180deg, rgba(8,11,15,.92),
-                  rgba(8,11,15,.5) 70%, transparent);
+      background: linear-gradient(180deg, rgba(4,6,10,.93),
+                  rgba(4,6,10,.52) 70%, transparent);
     }
     .hcopy { top: 84px; transform: none; }
     .home.login-mode .hcopy { transform: translateX(-32px); }
@@ -190,22 +183,25 @@
          назвать каждый по номеру — это и есть основа, на которой стоят
          все измерения, и на раскраске находок её не видно. -->
     <div class="hero-modes" id="hero-modes" hidden>
-      <button data-mode="find" class="on">Находки</button>
-      <button data-mode="type">Тип зуба</button>
+      <button data-mode="find">Находки</button>
+      <button data-mode="type" class="on">Тип зуба</button>
     </div>
-    <!-- Легенда: что означают цвета зубов на модели. Без неё раскраска —
-         украшение; с ней на первом экране видно, ЧТО именно нашли. -->
-    <div class="hero-legend" id="hero-legend" hidden></div>
+    <!-- ВХОД И РЕГИСТРАЦИЯ, а не «открыть пациентов» и «демо-кейс».
+         Первый экран показывают людям, которые видят продукт впервые, и
+         они ищут глазами привычную пару кнопок. Обе ведут в одну панель —
+         учётных записей в демонстрации нет, и регистрация отличается от
+         входа только тем, что говорит врачу: номер заводится при первом
+         входе. Обещать отдельную форму, которой нет, нельзя. -->
     <div class="hbtns">
-      <button class="btn big" id="h-open">Открыть пациентов</button>
-      <a class="btn-ghost big" id="demo-link" href="/cbct">Посмотреть демо-кейс</a>
+      <button class="btn big" id="h-open">Вход</button>
+      <button class="btn-ghost big" id="h-reg">Регистрация</button>
     </div>
   </div>
 
   <div class="hlogin" id="hlogin">
     <button class="lback" id="l-back" type="button">← Назад</button>
-    <h2>Вход для врача</h2>
-    <div class="sub">Пациенты и снимки видны только после входа</div>
+    <h2 id="l-title">Вход для врача</h2>
+    <div class="sub" id="l-sub">Пациенты и снимки видны только после входа</div>
 
     <div id="l-step1">
       <label for="phone">Номер телефона</label>
@@ -242,16 +238,25 @@
 const $h = id => document.getElementById(id);
 const home = $h("home");
 
-function loginMode(on) {
+function loginMode(on, reg) {
   home.classList.toggle("login-mode", on);
-  if (on) setTimeout(() => { if (home.classList.contains("login-mode")) $h("phone").focus(); }, 650);
+  if (on) {
+    // Та же панель, другая подпись: шаги одинаковые (номер -> код), и
+    // разводить их по двум формам значило бы написать вторую такую же.
+    $h("l-title").textContent = reg ? "Регистрация врача" : "Вход для врача";
+    $h("l-sub").textContent = reg
+      ? "Номер заводится при первом входе — отдельной анкеты нет"
+      : "Пациенты и снимки видны только после входа";
+    setTimeout(() => { if (home.classList.contains("login-mode")) $h("phone").focus(); }, 650);
+  }
 }
 
 $h("h-open").onclick = () => {
   // Уже входил — не спрашиваем заново.
   if (actinaAuth.read()) { location.href = "/patients"; return; }
-  loginMode(true);
+  loginMode(true, false);
 };
+$h("h-reg").onclick = () => loginMode(true, true);
 $h("l-back").onclick = () => loginMode(false);
 document.addEventListener("keydown", ev => {
   if (ev.key === "Escape" && home.classList.contains("login-mode")) loginMode(false);
@@ -340,7 +345,6 @@ async function facts() {
   const all = ex.examples || [];
   const first = all.find(e => e.showcase) || all[0];
   if (!first) { $("facts").hidden = true; return null; }
-  $("demo-link").href = `/cbct/${encodeURIComponent(first.case_id)}`;
   try {
     const info = await fetch(`/api/cbct/info/${encodeURIComponent(first.case_id)}`)
       .then(r => r.ok ? r.json() : null);
@@ -359,7 +363,6 @@ async function facts() {
         $("f-acc").textContent = info.metrics_short.charAt(0).toUpperCase()
                                + info.metrics_short.slice(1);
       }
-      if (info.model) $("demo-link").href += "/" + encodeURIComponent(info.model);
     }
   } catch (e) {}
   return first.case_id;
@@ -457,7 +460,6 @@ async function hero(caseId) {
      зубами что-то ещё есть. Остальное (пазухи, пульпа, реставрации)
      заставку только засоряет: разбирают их во вьюере. */
   const SHOW = ["mandible", "maxilla", "nerve"];
-  const usedMarks = new Set();      // что показывать в легенде
   const teethMeshes = [];           // зубы: по ним переключается раскраска
   const NERVE = 0xf08aa6;          // тот же розовый, что в макете
   root.traverse(o => {
@@ -495,7 +497,6 @@ async function hero(caseId) {
     const fdi = tooth ? nm.slice(6) : null;
     const mark = tooth && window.findingMarks
       ? findingMarks.markOf(codes[fdi]) : null;
-    if (mark) usedMarks.add(mark.label);
     if (tooth) teethMeshes.push({ mesh: o, fdi, mark });
     o.material = tooth
       ? new THREE.MeshStandardMaterial({
@@ -505,7 +506,18 @@ async function hero(caseId) {
       : grp === "nerve"
       ? new THREE.MeshStandardMaterial({ color: NERVE, roughness: 0.5 })
       : new THREE.MeshStandardMaterial({
-          /* КОСТЬ — ОБЕ СТОРОНЫ ПРИ МАЛОЙ ПРОЗРАЧНОСТИ, как в макете.
+          /* КОСТЬ — КАРКАСОМ В 7% НЕПРОЗРАЧНОСТИ.
+
+             Тот же вид, что даёт во вьюере галочка «каркас» с ползунком
+             прозрачности на 7: сетка треугольников складывается по глубине
+             в рентгеновскую дымку, сквозь которую видно и глазницы, и
+             ветви челюсти, и — главное — зубы целиком, вместе с корнями в
+             лунках. Заливка этого не даёт ни при какой прозрачности:
+             налегающие поверхности либо затягивают зубы молочной пеленой,
+             либо (на малых значениях) теряют форму черепа.
+
+             Ниже оставлен разбор заливки — он объясняет, почему здесь
+             стоит именно 0.07, а не привычные 0.30.
 
              Проверены три варианта, и решает не сторона, а ЧИСЛО:
 
@@ -522,8 +534,8 @@ async function hero(caseId) {
              альвеолярную кость вокруг корней, и зубы выглядят висящими,
              хотя в данных сидят в кости (медиана 2.0 мм, максимум 3.1). */
           color: 0xaeb6c2, roughness: 0.8, metalness: 0,
-          transparent: true, opacity: 0.10, depthWrite: false,
-          side: THREE.DoubleSide,
+          transparent: true, opacity: 0.07, depthWrite: false,
+          side: THREE.DoubleSide, wireframe: true,
         });
     if (!tooth) o.renderOrder = -1;   // кость — фоном, до зубов
   });
@@ -642,18 +654,21 @@ async function hero(caseId) {
   frameShift();
   camera.updateProjectionMatrix();
 
-  /* Легенда строится по ТОМУ, ЧТО РЕАЛЬНО ПОКРАШЕНО на этой модели.
-     Полный список типов находок на заставке означал бы, что мы их все
-     здесь и нашли, — а это другой снимок и другой пациент. */
   /* ДВА РЕЖИМА РАСКРАСКИ.
 
      «Находки» — что система нашла на этом снимке. «Тип зуба» — что она
      вообще различает: тридцать зубов, у каждого свой номер и своя роль в
      ряду. Второе на раскраске находок не видно, а именно на нём стоят все
-     измерения: расстояние считается ДО зуба 46, а не «до какого-то». */
+     измерения: расстояние считается ДО зуба 46, а не «до какого-то».
+
+     ПО УМОЛЧАНИЮ — «ТИП ЗУБА». Первым экраном человек должен увидеть, что
+     система разбирает ряд поимённо; находки на чужом снимке ему ничего не
+     говорят, пока он не знает, по чему они посчитаны. Подписи к цветам
+     (резцы, клыки, премоляры, моляры) с заставки убраны намеренно: четыре
+     строки служебного текста спорят с заголовком, а разница между
+     передними и жевательными зубами на модели видна и без подписи. */
   const ENAMEL = new THREE.Color(0xf6f3ee);
   function paintTeeth(mode) {
-    const box = $("hero-legend");
     for (const t of teethMeshes) {
       let color = ENAMEL, lit = false;
       if (mode === "find" && t.mark) { color = new THREE.Color(t.mark.color); lit = true; }
@@ -664,16 +679,6 @@ async function hero(caseId) {
       t.mesh.material.color.copy(color);
       t.mesh.material.roughness = lit ? 0.42 : 0.38;
     }
-    // Легенда строится по тому, что РЕАЛЬНО покрашено: полный список
-    // типов находок означал бы, что мы их все здесь и нашли.
-    const items = mode === "type" && window.toothTypes
-      ? toothTypes.TYPES.map(x => ({ color: x.color, label: x.label }))
-      : (window.findingMarks ? findingMarks.legend()
-          .filter(m => usedMarks.has(m.label)) : []);
-    box.innerHTML = items
-      .map(m => `<span><i style="background:${m.color}"></i>${m.label}</span>`)
-      .join("");
-    box.hidden = !items.length;
   }
 
   if (teethMeshes.length) {
@@ -685,7 +690,7 @@ async function hero(caseId) {
       modes.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
       paintTeeth(b.dataset.mode);
     });
-    paintTeeth("find");
+    paintTeeth("type");
   }
 
   $("hload").hidden = true;
@@ -714,10 +719,63 @@ async function hero(caseId) {
     };
   }
 
+  /* МОДЕЛЬ КРУТИТСЯ САМА И БЕРЁТСЯ РУКОЙ.
+
+     Вращение само по себе — это витрина: оно показывает, что модель
+     объёмная, но ровно тот ракурс, который нужен смотрящему, проезжает
+     мимо. На показе это стоило отдельной фразы «сейчас повернётся, вот
+     тут…». Поэтому модель можно схватить и довернуть, а когда её
+     отпускают, она сама возвращается к спокойному обороту.
+
+     ЧЕМ ЭТО НЕ ЯВЛЯЕТСЯ: это не OrbitControls из вьюера. Там врачу нужны
+     и приближение, и перенос, и произвольный наклон; здесь любое из
+     этого разрушает композицию первого экрана — модель уезжает из кадра
+     за один рывок колеса, и вернуть её нечем. Поэтому только поворот,
+     наклон зажат в ±0.5 радиана, масштаб не трогается вовсе.
+
+     Инерция сделана СХОЖДЕНИЕМ К СОБСТВЕННОЙ СКОРОСТИ, а не затуханием к
+     нулю: после броска модель плавно замедляется ровно до того оборота, с
+     которого начала, и остановки-рывка между «отпустил» и «крутится
+     само» не возникает. */
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const AUTO = still ? 0 : 0.0022;        // рад/кадр, спокойный оборот
+  const cv = renderer.domElement;
+  let drag = null;                        // последняя точка указателя
+  let spin = AUTO;                        // текущая скорость по горизонтали
+
+  cv.style.touchAction = "none";          // иначе на сенсорном уедет страница
+  cv.style.cursor = "grab";
+  cv.addEventListener("pointerdown", ev => {
+    drag = { x: ev.clientX, y: ev.clientY };
+    spin = 0;
+    cv.style.cursor = "grabbing";
+    try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
+  });
+  cv.addEventListener("pointermove", ev => {
+    if (!drag) return;
+    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    drag = { x: ev.clientX, y: ev.clientY };
+    pivot.rotation.y += dx * 0.006;
+    // Наклон зажат: дальше модель показывает дно кадра и срез черепа.
+    pivot.rotation.x = Math.max(-0.5, Math.min(0.5, pivot.rotation.x + dy * 0.004));
+    spin = dx * 0.006;                    // с чем отпустят, с тем и полетит
+  });
+  const release = ev => {
+    if (!drag) return;
+    drag = null;
+    cv.style.cursor = "grab";
+    try { cv.releasePointerCapture(ev.pointerId); } catch (e) {}
+  };
+  cv.addEventListener("pointerup", release);
+  cv.addEventListener("pointercancel", release);
+  cv.addEventListener("pointerleave", release);
+
   (function loop() {
     requestAnimationFrame(loop);
-    if (!still) pivot.rotation.y += 0.0022;
+    if (!drag) {
+      pivot.rotation.y += spin;
+      spin += (AUTO - spin) * 0.04;       // возвращение к своему обороту
+    }
     renderer.render(scene, camera);
   })();
 

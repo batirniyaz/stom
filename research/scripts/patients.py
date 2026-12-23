@@ -63,10 +63,18 @@ STUDY_KINDS = {
     "ios": "Интраоральный скан",
 }
 
+# `archived` — не стадия обработки, а факт из истории клиники: снимок
+# пациенту делали, он записан в его карте, но файла у нас нет (сделан до
+# нас, на другом аппарате, остался на диске у пациента). Такую строку
+# нельзя открыть, и она об этом говорит прямо — иначе врач жмёт на неё и
+# получает пустой экран. Заводить её вручную правильнее, чем оставлять
+# карточку без истории: по прошлым снимкам врач и судит о динамике.
+#
 # Статусы обработки. `queued` отдельно от `processing` намеренно: видеокарта
 # одна, задачи идут по очереди, и врачу важно различать «считается сейчас» и
 # «третий в очереди» — иначе пустой экран выглядит как поломка.
-STUDY_STATUS = ("uploaded", "queued", "processing", "ready", "error")
+STUDY_STATUS = ("uploaded", "queued", "processing", "ready", "error",
+                "archived")
 
 # Жалобы — свободный текст, но не бесконечный: он уходит и в контекст модели,
 # и в шапку отчёта. 500 символов это 3-4 фразы врача, больше в жалобу не
@@ -531,10 +539,18 @@ def get_study(sid: str) -> dict | None:
 
 
 def list_studies(patient_id: str) -> list[dict]:
+    """Исследования пациента, СВЕЖИЕ СВЕРХУ.
+
+    Сортировка по дате СЪЁМКИ, а не загрузки: в карточке напечатана
+    именно она, и список, упорядоченный по невидимому полю, выглядит
+    перепутанным. Разошлись они на архивных записях — снимок сделан
+    полгода назад, а в базу его завели сегодня.
+    """
     with connect() as con:
         rows = con.execute(
             "SELECT * FROM studies WHERE patient_id = ?"
-            " ORDER BY uploaded_at DESC", (patient_id,)).fetchall()
+            " ORDER BY COALESCE(NULLIF(taken_at, ''), uploaded_at) DESC",
+            (patient_id,)).fetchall()
     return [_study_row(r) for r in rows]
 
 
@@ -545,23 +561,32 @@ def last_studies(patient_ids: list[str]) -> dict[str, dict]:
     человек приходил в последний раз. Запрос на пациента в цикле на
     двух сотнях карточек дал бы двести обращений к базе ради одной
     страницы.
+
+    ПОСЛЕДНЕЕ — ПО ДАТЕ СЪЁМКИ. Раньше бралось по времени загрузки, и это
+    совпадало, пока снимки заводились в день съёмки. С архивными записями
+    совпадать перестало: снимок двухлетней давности, занесённый в карту
+    сегодня, становился «последним визитом», и пациент уезжал из среза
+    «сегодня» вместе с разобранным снимком. В строке списка напечатана
+    дата съёмки — по ней и выбираем.
     """
     ids = [i for i in (patient_ids or []) if i]
     if not ids:
         return {}
     marks = ",".join("?" * len(ids))
+    when = "COALESCE(NULLIF(taken_at, ''), uploaded_at)"
     sql = (f"SELECT s.* FROM studies s"
-           f" JOIN (SELECT patient_id, MAX(uploaded_at) AS m FROM studies"
+           f" JOIN (SELECT patient_id, MAX({when}) AS m FROM studies"
            f"       WHERE patient_id IN ({marks}) GROUP BY patient_id) t"
-           f"   ON t.patient_id = s.patient_id AND t.m = s.uploaded_at")
+           f"   ON t.patient_id = s.patient_id"
+           f"  AND t.m = COALESCE(NULLIF(s.taken_at, ''), s.uploaded_at)")
     with connect() as con:
         rows = con.execute(sql, ids).fetchall()
     out: dict[str, dict] = {}
     for r in rows:
         d = _study_row(r)
-        # У двух исследований может совпасть время загрузки (пакетный ввоз
-        # кладёт их одной секундой). Тогда берём любое, но устойчиво —
-        # по идентификатору, чтобы список не прыгал между перезагрузками.
+        # У двух исследований может совпасть время (пакетный ввоз кладёт их
+        # одной секундой). Тогда берём любое, но устойчиво — по
+        # идентификатору, чтобы список не прыгал между перезагрузками.
         prev = out.get(d["patient_id"])
         if prev is None or d["id"] < prev["id"]:
             out[d["patient_id"]] = d
@@ -971,6 +996,43 @@ def seed_demo_extras() -> int:
             continue
         add_appointment(r["id"], when(shift, hour, minute), reason)
         n += 1
+
+    # ИСТОРИЯ ИССЛЕДОВАНИЙ. У карточки-примера был ровно один снимок —
+    # тот, что мы посчитали, — и карточка выглядела как заведённая вчера.
+    # У настоящего пациента клиники за плечами обычно есть и прошлая КЛКТ,
+    # и скан, и панорама, снятые до нас; врач по ним и судит о динамике.
+    #
+    # Эти записи помечены `archived`: снимок БЫЛ, файла у нас нет, строка
+    # не открывается и говорит об этом прямо. Выдавать их за посчитанные
+    # нельзя — по ним нет ни маски, ни находок, и первый же клик это
+    # показал бы.
+    #
+    # карта -> [(тип, сколько месяцев назад, аппарат)]
+    HISTORY = {
+        "NK-2041": [("ios", 2, ""), ("cbct", 6, "Dentium rainbowCT")],
+        "NK-2042": [("opg", 9, "")],
+        "NK-2043": [("ios", 4, ""), ("opg", 14, "")],
+        "NK-2044": [("ios", 3, "")],
+        "NK-2045": [("cbct", 11, "Dentium brightCT"), ("opg", 20, "")],
+    }
+    for r in rows:
+        want = HISTORY.get(r["card_no"])
+        if not want:
+            continue
+        with connect() as con:
+            have = {x["kind"] for x in con.execute(
+                "SELECT kind FROM studies WHERE patient_id = ?"
+                " AND status = 'archived'", (r["id"],)).fetchall()}
+        for kind, months, scanner in want:
+            if kind in have:                  # повторный запуск не плодит
+                continue
+            when = (now_t - timedelta(days=int(months * 30.4))).replace(
+                hour=10, minute=0, second=0, microsecond=0)
+            create_study(r["id"], kind, status="archived", scanner=scanner,
+                         taken_at=when.isoformat(timespec="seconds"),
+                         note="архив клиники: снимок есть в карте, "
+                              "файла в системе нет")
+            n += 1
 
     # Пациент БЕЗ СНИМКОВ: он и есть срез «новые» — записан, но ещё не
     # снимался. Без такой карточки фильтр «Новые» на показе всегда пуст, а

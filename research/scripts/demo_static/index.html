@@ -550,7 +550,11 @@
     font-size: 12.5px; color: var(--muted); cursor: pointer;
     user-select: none;
   }
-  #pano-inner { position: relative; display: inline-block; max-width: 100%; }
+  /* Панорама занимает ВСЮ ширину сцены. Была `inline-block` по
+     естественному размеру картинки: развёртка приходит узкой, и на широком
+     экране она висела маленькой полоской посередине, хотя смотреть на ней
+     надо корни и уровень кости. */
+  #pano-inner { position: relative; display: block; width: 100%; }
   #pano-img { width: 100%; display: block; border-radius: 10px; }
   #pano-marks { position: absolute; inset: 0; pointer-events: none; }
   /* Маркер находки: кружок на зубе. Размер в процентах от ширины картинки,
@@ -679,8 +683,31 @@
   .chat-msg {
     font-size: 13px; line-height: 1.5; padding: 8px 10px; border-radius: 10px;
     background: rgba(142,153,168,.08); white-space: pre-wrap;
+    max-width: 86%; justify-self: start;
   }
-  .chat-msg.me { background: rgba(47,196,178,.10); }
+  /* Свои реплики СПРАВА. Вопрос и ответ отличались только оттенком фона, и
+     в ленте из десяти сообщений было не видно, где чей ход, — особенно
+     после голосового, когда врач свою фразу не печатал и глазами её не
+     помнит. */
+  .chat-msg.me {
+    background: rgba(47,196,178,.12); justify-self: end;
+    border-bottom-right-radius: 3px;
+  }
+  .chat-msg:not(.me) { border-bottom-left-radius: 3px; }
+  /* «Агент в деле»: три точки в пузыре на месте будущего ответа. Строка
+     «Думает…» на кнопке врачу не видна — он смотрит в ленту, а не на
+     кнопку, и без этого пузыря чат выглядит замершим. */
+  .chat-msg.work { display: flex; align-items: center; gap: 9px; color: var(--muted); }
+  .chat-dots { display: inline-flex; gap: 3px; }
+  .chat-dots i {
+    width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
+    animation: chatdot 1.1s ease-in-out infinite;
+  }
+  .chat-dots i:nth-child(2) { animation-delay: .18s; }
+  .chat-dots i:nth-child(3) { animation-delay: .36s; }
+  @keyframes chatdot { 0%, 100% { opacity: .25; transform: translateY(0); }
+                       50% { opacity: 1; transform: translateY(-3px); } }
+  @media (prefers-reduced-motion: reduce) { .chat-dots i { animation: none; } }
   .chat-who {
     font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase;
     color: var(--muted); margin-bottom: 3px;
@@ -1149,7 +1176,11 @@
   }
   body.case-mode #pano-wrap {
     position: absolute; inset: 0; overflow: auto;
-    padding: 58px 16px 16px; text-align: center;
+    /* Поля минимальные: на панораме врач читает мелкое — границу эмали,
+       тень у верхушки, — и каждый лишний пиксель поля это пиксель, не
+       доставшийся снимку. */
+    padding: 52px 10px 10px; text-align: center;
+    display: flex; flex-direction: column; justify-content: center;
   }
   .handle {
     width: 6px; flex: none; cursor: col-resize; background: var(--line);
@@ -1228,10 +1259,22 @@
   }
   .rep-modal[hidden] { display: none; }
   .rep-box {
+    position: relative;
     width: min(980px, 100%); height: min(92%, 980px); display: flex;
     flex-direction: column; background: var(--panel);
     border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
   }
+  /* ОЖИДАНИЕ ВИДНО. Заключение собирается сервером каждый раз заново — с
+     панорамой и срезами это десятки секунд, а на холодном старте и
+     больше. Всё это время в рамке пусто, и белый прямоугольник читается
+     как сломанное окно, а не как работа. Слой снимается по событию
+     `load` самой рамки. */
+  .rep-wait {
+    position: absolute; inset: 44px 0 0; z-index: 2; display: grid;
+    place-items: center; gap: 10px; align-content: center;
+    background: var(--panel); color: var(--muted); font-size: 13px;
+  }
+  .rep-wait[hidden] { display: none; }
   .rep-head {
     display: flex; align-items: center; gap: 8px; padding: 9px 12px;
     border-bottom: 1px solid var(--line); flex: none;
@@ -1379,6 +1422,7 @@
 <div class="grid-bg"></div>
 
 <script src="/i18n.js"></script>
+<script src="/avatar.js"></script>
 <script src="/doctor.js"></script>
 <script src="/patient-bar.js"></script>
 <script src="/finding-marks.js"></script>
@@ -1865,9 +1909,18 @@
             </div>
             <span style="flex:1"></span>
             <a class="btn-ghost sm" id="rep-open" target="_blank" rel="noopener">Открыть отдельно</a>
+            <!-- Скачивание отдельной ссылкой: в окне отчёт ПОКАЗЫВАЕТСЯ
+                 (`inline=1`), а эта забирает файл. Раньше показ и
+                 скачивание были одной ссылкой, и побеждало скачивание —
+                 окно оставалось белым. -->
+            <a class="btn-ghost sm" id="rep-save" download>Скачать</a>
             <button class="btn-ghost sm" id="rep-close">Закрыть</button>
           </div>
           <iframe id="rep-frame" title="Заключение"></iframe>
+          <div class="rep-wait" id="rep-wait" hidden>
+            <span class="spinner"></span>
+            <span>Собираем заключение: панорама, срезы и находки…</span>
+          </div>
         </div>
       </div>
     </section>
@@ -2732,16 +2785,22 @@ const CHAT_SUGGEST = [
   }
 })();
 
+/* Микрофон объявлен здесь, а не ниже вместе со своим кодом: `syncSend`
+   спрашивает у него, идёт ли запись, и вызывается сразу при загрузке —
+   объявление ниже попало бы во временную мёртвую зону и уронило модуль. */
+let stopMic = () => Promise.resolve();   // остановить и дорасшифровать
+let micRecording = () => false;
+
 /* Кнопка отправки гаснет на пустом поле: отвечать ошибкой на пустой
-   вопрос незачем, а погасшая кнопка объясняет это без слов. */
+   вопрос незачем, а погасшая кнопка объясняет это без слов. Во время
+   записи она горит всегда: голосовое ещё не превратилось в текст, но
+   отправлять уже есть что. */
 function syncSend() {
   const t = $c("chat-q"), b = $c("chat-send");
-  if (t && b) b.disabled = !t.value.trim();
+  if (t && b) b.disabled = !t.value.trim() && !micRecording();
 }
 $c("chat-q").addEventListener("input", syncSend);
 syncSend();
-
-let stopMic = () => {};
 /* ГОЛОСОВОЙ ВВОД — ЧЕРЕЗ НАШ СЕРВЕР, А НЕ ЧЕРЕЗ БРАУЗЕР.
 
    Было: `SpeechRecognition`. Он работает, но у него две беды. Во-первых,
@@ -2776,6 +2835,10 @@ let stopMic = () => {};
 
   let ctx = null, node = null, stream = null, src = null;
   let parts = [], total = 0, on = false, timer = null, base = "", busy = false;
+  // Текущий запрос расшифровки. Нужен при остановке: отправить голосовое
+  // можно посреди промежуточного прогона, и хвост фразы лежит именно в нём.
+  let inflight = null;
+  micRecording = () => on;
 
   /** Склеить накопленные куски и упаковать в WAV 16 бит моно. */
   function wavBlob(rate) {
@@ -2815,6 +2878,7 @@ let stopMic = () => {};
     // прийти не в том порядке и затереть более полный текст коротким.
     if (busy || !total || !ctx) return;
     busy = true;
+    inflight = (async () => {
     try {
       const audio = await b64(wavBlob(ctx.sampleRate));
       const r = await fetch("/api/stt", {
@@ -2835,20 +2899,32 @@ let stopMic = () => {};
       $c("chat-q").placeholder = "расшифровка недоступна: " + (e.message || e);
       stop();
     } finally { busy = false; }
+    })();
+    return inflight;
   }
 
   function stop() {
-    if (!on) return;
+    if (!on) return Promise.resolve();
     on = false;
     clearInterval(timer);
     btn.classList.remove("rec");
+    $c("chat-q").placeholder = PLACEHOLDER;
     try { node && node.disconnect(); src && src.disconnect(); } catch (e) {}
     try { stream && stream.getTracks().forEach(t => t.stop()); } catch (e) {}
-    // Последняя расшифровка уже после остановки: в ней есть хвост фразы,
-    // который не попал ни в один из промежуточных прогонов.
-    flush().finally(() => { try { ctx && ctx.close(); } catch (e) {} ctx = null; });
+    /* Последняя расшифровка уже после остановки: в ней есть хвост фразы,
+       который не попал ни в один из промежуточных прогонов. Сначала
+       дожидаемся того прогона, что был в пути, — иначе финальный вернётся
+       раньше и текст окажется короче сказанного. */
+    const tail = Promise.resolve(inflight).catch(() => {}).then(() => flush());
+    tail.catch(() => {}).then(() => {
+      try { ctx && ctx.close(); } catch (e) {}
+      ctx = null;
+      syncSend();
+    });
+    return tail;
   }
   stopMic = stop;
+  const PLACEHOLDER = $c("chat-q").placeholder;
 
   btn.onclick = async () => {
     if (on) { stop(); return; }
@@ -2876,17 +2952,43 @@ let stopMic = () => {};
     node.connect(ctx.destination);
     on = true;
     btn.classList.add("rec");
+    // Пока пишем — поле подсказывает, чем это кончается. Иначе врач
+    // диктует и ищет глазами, куда нажать.
+    $c("chat-q").placeholder = "Идёт запись — нажмите стрелку, чтобы отправить";
+    syncSend();
     timer = setInterval(flush, 3000);
   };
 })();
 
-$c("chat-send").onclick = () => {
+/* ОТПРАВКА — ОДНА КНОПКА И ДЛЯ ТЕКСТА, И ДЛЯ ГОЛОСА.
+
+   Было так: микрофон писал речь в поле ввода, а отправлял врач сам,
+   прочитав и поправив. Для длинного вопроса это правильно, но обычный
+   вопрос на приёме — одна фраза, и лишний взгляд в поле стоит ровно
+   столько же, сколько набрать её руками.
+
+   Теперь стрелка во время записи означает «отправить голосовое»: запись
+   останавливается, дорасшифровывается, расшифровка тут же появляется в
+   ленте репликой врача — и агент берётся за ответ. Поле при этом никуда
+   не делось: кто хочет, диктует, правит и отправляет, как раньше. */
+$c("chat-send").onclick = async () => {
+  if (!curCase) return;
+  const btn = $c("chat-send");
+  if (micRecording()) {
+    btn.disabled = true;
+    // Расшифровка занимает секунду-две, и это тоже работа: без строки в
+    // ленте кажется, что нажатие не прошло.
+    const done = chatWorking("Расшифровываем запись…");
+    try { await stopMic(); } catch (e) {} finally { done(); }
+  }
   const q = $c("chat-q").value.trim();
-  if (!q || !curCase) return;
-  stopMic();                 // отправили — микрофон больше не нужен
+  if (!q) { syncSend(); return; }
   $c("chat-q").value = "";
   syncSend();
-  chatAsk(q);
+  // Реплика врача появляется СРАЗУ, до ответа: после голосового он должен
+  // видеть, что именно мы расслышали, а не узнавать это из ответа.
+  chatAdd("врач", q, null, "me");
+  chatAsk(q, { echo: false });
 };
 // Enter отправляет, Shift+Enter — перенос строки: вопрос обычно в одну
 // строку, и лишний клик по кнопке на приёме раздражает.
@@ -3373,6 +3475,19 @@ function chatAdd(who, text, used, cls) {
   div.scrollIntoView({ block: "nearest" });
 }
 
+/* Пузырь «агент работает». Возвращает функцию, которая его убирает:
+   вызывающему не надо помнить ни про элемент, ни про его очистку. */
+function chatWorking(text) {
+  const log = $c("chat-log");
+  const div = document.createElement("div");
+  div.className = "chat-msg work";
+  div.innerHTML = `<span class="chat-dots"><i></i><i></i><i></i></span>`
+                + `<span>${String(text).replace(/</g, "&lt;")}</span>`;
+  log.appendChild(div);
+  div.scrollIntoView({ block: "nearest" });
+  return () => div.remove();
+}
+
 /** Короткое имя находки по её ключу — для подписи на ссылке. */
 function findingTitle(key) {
   const all = [...((cbctFindings || {}).findings || []),
@@ -3403,11 +3518,13 @@ function showFinding(key) {
   }
 }
 
-async function chatAsk(question) {
-  chatAdd("врач", question, null, "me");
+async function chatAsk(question, { echo = true } = {}) {
+  // `echo: false` — реплика врача уже в ленте (так приходит голосовое:
+  // расшифровка показывается сразу, не дожидаясь ответа агента).
+  if (echo) chatAdd("врач", question, null, "me");
   const sent = $c("chat-send");
   sent.disabled = true;
-  sent.textContent = "Думает…";
+  const done = chatWorking("Actis разбирает находки по этому снимку…");
   try {
     const r = await fetch(`/api/cbct/chat/${encodeURIComponent(curCase)}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -3419,8 +3536,9 @@ async function chatAsk(question) {
   } catch (e) {
     chatAdd("Actis недоступен", String(e.message || e), null, "err");
   } finally {
+    done();
     sent.disabled = false;
-    sent.textContent = "Спросить";
+    syncSend();
   }
 }
 
@@ -3453,23 +3571,36 @@ function lvOrder(f) {
 }
 
 /* Чек-лист: сколько находок разобрано и можно ли собирать отчёт. */
+/* ОТЧЁТ СОБИРАЕТСЯ В ЛЮБОЙ МОМЕНТ, разобраны находки или нет.
+
+   Кнопка гасла, пока по каждой находке не принято решение (спека §7).
+   Правило разумное для бумаги, которую подписывают, но отчёт смотрят и
+   до этого: показать пациенту, отправить коллеге, проверить, что вообще
+   получилось. Врач упирался в погашенную кнопку в самом начале разбора,
+   когда отчёт нужнее всего.
+
+   Теперь неразобранный набор уходит с `force=1` — тем самым ключом, что
+   уже был в сервере для разработки. В бумагу попадает то, что есть в
+   находках: отклонённые отброшены, остальные напечатаны как посчитаны.
+
+   ПОДПИСЬ под заключением этим не затронута: она по-прежнему требует
+   решения по каждой находке — иначе непонятно, под чем она стоит. */
 function progressHtml(rv) {
   if (!rv || !rv.total) return "";
   const pct = Math.round(100 * (rv.reviewed || 0) / rv.total);
   const ready = rv.report_ready;
-  // Пока не всё разобрано, ссылка не ведёт никуда: сервер её всё равно
-  // отклонит (409), и пустая вкладка с ошибкой хуже погашенной кнопки.
-  const dis = ready ? "" : ` aria-disabled="true" onclick="return false"
-       title="Сначала разберите все находки"`;
-  const url = k => `/api/cbct/report/${encodeURIComponent(curCase)}?kind=${k}`;
+  const url = k => `/api/cbct/report/${encodeURIComponent(curCase)}?kind=${k}`
+                 + (ready ? "" : "&force=1");
+  const hint = ready ? "" : ` title="Находки разобраны не все — в отчёт пойдёт`
+                          + ` то, что посчитано"`;
   return `<div class="rev-progress">
     <div>Разобрано <b>${rv.reviewed || 0}</b> из <b>${rv.total}</b></div>
     <div class="rev-bar"><i style="width:${pct}%"></i></div>
     <div class="rev-pdf">
-      <a class="pdf-btn" href="${ready ? url("doctor") : "#"}"${dis}
-         ${ready ? 'target="_blank" rel="noopener"' : ""}>PDF врачу</a>
-      <a class="pdf-btn" href="${ready ? url("patient") : "#"}"${dis}
-         ${ready ? 'target="_blank" rel="noopener"' : ""}>PDF пациенту</a>
+      <a class="pdf-btn" href="${url("doctor")}"${hint}
+         target="_blank" rel="noopener">PDF врачу</a>
+      <a class="pdf-btn" href="${url("patient")}"${hint}
+         target="_blank" rel="noopener">PDF пациенту</a>
     </div>
   </div>`;
 }
@@ -3841,25 +3972,28 @@ function renderFindings(data) {
       openToothCard(t);
     });
   });
-  // Отметка врача. Повторный клик по горящей кнопке снимает отметку.
-  //
-  // ПОДТВЕРЖДЕНИЕ открывает форму, а не ставит галочку сразу: сервер требует
-  // собственных слов врача (спека §7), и без формы кнопка просто возвращала
-  // бы ошибку. ОТКЛОНЕНИЕ остаётся в один клик — лишнее поле на пути к
-  // «нет» подталкивает соглашаться.
+  /* Отметка врача: один клик. Повторный клик по горящей кнопке снимает.
+
+     КОММЕНТАРИЯ БОЛЬШЕ НЕ ТРЕБУЕМ. Подтверждение открывало форму, где врач
+     обязан был написать своими словами, что он увидел сам, — замысел был
+     в том, чтобы под подписью стоял его вывод, а не пересказ программы.
+     На приёме это не работает: находок на кейсе полтора-два десятка, и
+     абзац на каждую превращает разбор в полчаса машинописи. Врач либо
+     пишет «согласен» двадцать раз (то есть обходит правило), либо не
+     размечает вовсе.
+
+     Форма `openReviewForm` оставлена в файле целиком и работает: она
+     нужна там, где врач ХОЧЕТ поправить формулировку или уровень, и к
+     ней есть куда вернуться. Сегодня её не вызывает ничего. */
   box.querySelectorAll(".find-rev button").forEach(b => {
     b.addEventListener("click", ev => {
       ev.stopPropagation();
       const slot = b.parentElement;
       const key = slot.dataset.key;
       if (!key) return;
-      const f = all.find(x => x.key === key) || {};
-      if (b.classList.contains("rv-ok")) {
-        if (b.classList.contains("on")) { setReview(key, null); return; }
-        openReviewForm(slot.parentElement.querySelector(".rev-slot"), f);
-      } else {
-        setReview(key, b.classList.contains("on") ? null : "rejected");
-      }
+      const on = b.classList.contains("on");
+      setReview(key, on ? null
+                        : (b.classList.contains("rv-ok") ? "confirmed" : "rejected"));
     });
   });
 }
@@ -4341,10 +4475,21 @@ document.querySelectorAll(".overlay-switch button").forEach(b => {
 /* ================= three.js вьюпорт ================= */
 const QUAD_COLORS = { 1: 0x93c5fd, 2: 0x6ee7b7, 3: 0xfcd34d, 4: 0xf9a8d4 };
 const TOOTH_ENAMEL = "#efe7d8";
-// Скрыты при открытии кейса: дыхательные пути — крупная зелёная труба, она
-// перекрывает зубной ряд и врачу на первом экране не нужна. Включается
-// галочкой, как и всё остальное.
-const HIDDEN_AT_START = new Set(["pharynx"]);
+/* ЧТО ВИДНО ПРИ ОТКРЫТИИ КЕЙСА: челюсти и зубы, больше ничего.
+
+   Было наоборот — включено всё, кроме дыхательных путей. На снимке это
+   полтора десятка структур разом: нерв, пазухи, коронки, резцовый и
+   язычный каналы, пульпа. Каждая по отдельности нужна, все вместе — цветная
+   каша, в которой не видно того единственного, ради чего врач открывает
+   кейс первым делом: как стоят зубы и в какой они кости.
+
+   Список ПЕРЕЧИСЛЯЕТ ВИДИМОЕ, а не скрытое. Прежний «скрыть pharynx» молча
+   включал любую новую группу, какую бы мы ни завели, — и каждая новая
+   структура добавлялась в эту кашу сама собой. Теперь наоборот: новая
+   группа по умолчанию выключена, и включить её — отдельное решение.
+
+   Всё остальное в одном клике: галочки на месте, их никто не убирал. */
+const SHOWN_AT_START = new Set(["mandible", "maxilla", "teeth"]);
 /* Режим раскраски зубов: enamel | find | type | quad. Был булев
    «цвет по квадрантам», но вопросов к цвету оказалось четыре, а не два
    (см. buildStructPanel). */
@@ -4562,9 +4707,24 @@ function toothMeshAt(ev) {
 function openReport(kind) {
   if (!curCase) return;
   const box = $c("rep-modal");
-  const url = `/api/cbct/report/${encodeURIComponent(curCase)}?kind=${kind}`;
-  $c("rep-frame").src = url;
-  $c("rep-open").href = url;
+  // `force=1` всегда: окно открывают и посреди разбора, а сервер без ключа
+  // ответит 409 и вместо отчёта покажет сообщение об ошибке.
+  const url = `/api/cbct/report/${encodeURIComponent(curCase)}`
+            + `?kind=${kind}&force=1`;
+  /* В РАМКУ — `inline=1`, иначе браузер скачивает файл и рисовать в рамке
+     нечего: окно остаётся белым, хотя отчёт собран и ушёл в загрузки.
+     «Открыть отдельно» — тоже показ, в соседней вкладке; забирает файл
+     только «Скачать». */
+  const wait = $c("rep-wait");
+  if (wait) wait.hidden = false;
+  const fr = $c("rep-frame");
+  // Снимаем слой ожидания, когда рамка догрузилась. Вешаем обработчик до
+  // присвоения `src`: у отчёта, взятого из кеша браузера, `load` успевает
+  // произойти раньше следующей строки.
+  fr.onload = () => { if (wait) wait.hidden = true; };
+  fr.src = url + "&inline=1";
+  $c("rep-open").href = url + "&inline=1";
+  $c("rep-save").href = url;
   box.querySelectorAll(".rep-tabs button").forEach(b =>
     b.classList.toggle("on", b.dataset.kind === kind));
   box.hidden = false;
@@ -5087,13 +5247,46 @@ function frameOnTeeth() {
 let panoMeta = null;
 let cbctFindings = null;
 
+/* ПАНОРАМА ПОКАЗЫВАЕТ СНИМОК, И ТОЛЬКО ЕГО.
+
+   Поверх развёртки рисовались кружки находок и подпись о том, как она
+   построена. Задумано это было как «карта находок на одном снимке», а на
+   приёме мешало: врач переключается на панораму именно тогда, когда хочет
+   посмотреть на снимок СВОИМИ глазами, без наших отметок, — и первым делом
+   просил убрать кружки. Находки никуда не делись, они в своей вкладке, где
+   их и разбирают.
+
+   Разметка маркеров оставлена и считается по-прежнему (`drawPanoMarks`):
+   вернуть их — это снять `hidden`, а не писать заново. */
+const PANO_MARKS = false;
+
 function setViewMode(mode) {
   const pano = mode === "pano";
   $c("gl-wrap").style.display = pano ? "none" : "";
   $c("pano-wrap").style.display = pano ? "" : "none";
+  /* Накладки сцены — вместе с 3D. Легенда уровней, зубная карта, карточка
+     структуры и панель «Сцена» объясняют МОДЕЛЬ: цвет зуба, выбранную
+     структуру, прозрачность кости. Поверх панорамы они не значат ничего и
+     закрывают её нижний край — ровно тот, где корни нижней челюсти. */
+  for (const id of ["stage-legend", "tooth-chart", "obj-card"]) {
+    const el = $c(id);
+    if (el) el.style.display = pano ? "none" : "";
+  }
+  const scn = document.querySelector(".scn");
+  if (scn) scn.style.display = pano ? "none" : "";
+  // Галочка «вращение» — тоже про модель: панорама не крутится.
+  const rot = document.querySelector(".stage-top .pp");
+  if (rot) rot.style.display = pano ? "none" : "";
   $c("vm-3d").classList.toggle("active", !pano);
   $c("vm-pano").classList.toggle("active", pano);
   if (pano) loadPanorama();
+}
+
+/* Накладки панорамы: кружки находок и подпись под снимком. */
+function panoChrome(on) {
+  const m = $c("pano-marks"), n = $c("pano-note");
+  if (m) m.hidden = !on;
+  if (n) n.hidden = !on;
 }
 
 async function loadPanorama() {
@@ -5101,6 +5294,7 @@ async function loadPanorama() {
   const img = $c("pano-img");
   if (img.dataset.case === curCase) return;      // уже загружена
   img.dataset.case = curCase;
+  panoChrome(PANO_MARKS);
   img.src = `/api/cbct/panorama/${curCase}`;
   $c("pano-note").textContent = "Строится развёртка…";
   $c("pano-marks").innerHTML = "";
@@ -5111,7 +5305,10 @@ async function loadPanorama() {
     drawPanoMarks();
   } catch (e) {
     panoMeta = null;
+    // ОШИБКУ ПОКАЗЫВАЕМ ВСЕГДА, даже когда подпись под снимком выключена:
+    // иначе вместо панорамы остаётся пустой чёрный экран без объяснения.
     $c("pano-note").textContent = "Панорама не построена: " + e.message;
+    $c("pano-note").hidden = false;
   }
 }
 
@@ -5170,7 +5367,7 @@ function buildStructPanel() {
     if (!g.voxel_count || !groupMeshes[g.group]) continue;
     const row = document.createElement("label");
     row.className = "struct-row" + (g.group === "nerve" ? " nerve" : "");
-    const on = !HIDDEN_AT_START.has(g.group);
+    const on = SHOWN_AT_START.has(g.group);
     groupMeshes[g.group].forEach(m => { m.visible = on; });
     row.innerHTML = `<input type="checkbox"${on ? " checked" : ""}>
       <span class="struct-dot" style="background:${g.color}"></span>${g.label_ru}`;

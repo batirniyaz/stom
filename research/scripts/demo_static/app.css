@@ -21,6 +21,11 @@
 @import url("/fonts/onest.css");
 
 :root {
+  /* Ширина содержимого страницы и его отступ от края. Ими же выровнена
+     шапка (см. `.hdr`) — одно число на оба, иначе они разъезжаются. */
+  --page-w: 1240px;
+  --page-pad: 20px;
+
   --bg: #0a0d11;
   --panel: #11151b;
   --panel-2: #1a2028;
@@ -75,9 +80,22 @@ button { font: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 /* ---------------- шапка ---------------- */
+/* ШАПКА ВЫРОВНЕНА ПО СОДЕРЖИМОМУ СТРАНИЦЫ, а не по окну.
+
+   Полоса под шапкой тянется во всю ширину (иначе она не отделяет шапку от
+   прокручивающегося списка), а вот знак «Actina» слева и кнопка врача
+   справа обязаны стоять на тех же вертикалях, что заголовок «Пациенты» и
+   правый край карточек. Раньше шапка жила на своих 20 пикселях от края
+   окна, а страница — по центру с ограничением ширины, и на широком экране
+   разбег доходил до сотни пикселей: две сетки на одном экране.
+
+   Считается из тех же переменных, что и сама страница, поэтому их нельзя
+   развести по разным местам — отсюда `--page-w` в палитре. */
 .hdr {
   display: flex; align-items: center; gap: 14px;
-  padding: 11px 20px; border-bottom: 1px solid var(--line);
+  padding: 11px max(var(--page-pad),
+                    calc((100% - var(--page-w)) / 2 + var(--page-pad)));
+  border-bottom: 1px solid var(--line);
   background: rgba(10, 13, 17, .9); backdrop-filter: blur(8px);
   position: sticky; top: 0; z-index: 30;
 }
@@ -147,7 +165,7 @@ button { font: inherit; cursor: pointer; }
 }
 
 /* ---------------- общие элементы ---------------- */
-.page { max-width: 1240px; margin: 0 auto; padding: 20px; }
+.page { max-width: var(--page-w); margin: 0 auto; padding: var(--page-pad); }
 
 .btn {
   background: var(--grad); border: none; color: var(--accent-ink); font-weight: 600;
@@ -190,6 +208,9 @@ button { font: inherit; cursor: pointer; }
 .st-ready { color: var(--ok); background: rgba(76, 183, 130, .14); }
 .st-processing, .st-queued { color: var(--warn); background: rgba(214, 163, 39, .14); }
 .st-error { color: var(--bad); background: rgba(224, 82, 82, .14); }
+/* Архив клиники: снимок был, файла у нас нет — строка серая и не ведёт
+   никуда (см. статус `archived` в patients.py). */
+.st-archived { color: var(--dim); background: rgba(142, 153, 168, .10); }
 .st-uploaded { color: var(--dim); background: rgba(142, 153, 168, .12); }
 
 .empty { color: var(--muted); font-size: 13px; padding: 24px; text-align: center; }

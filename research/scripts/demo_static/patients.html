@@ -34,16 +34,35 @@
     border-color: rgba(47,196,178,.45); background: var(--panel-2);
     transform: translateX(3px);
   }
-  /* ---- боковая панель (новый пациент, новый снимок) ---- */
-  .shade { position: fixed; inset: 0; z-index: 40; background: rgba(6, 9, 13, .6); }
+  /* ---- окно (новый пациент, новый снимок) ----
+
+     БЫЛО ПАНЕЛЬЮ У ПРАВОГО КРАЯ. Задумка была в том, чтобы список
+     оставался на месте и было видно, куда вернёшься. На приёме вышло
+     иначе: заведение карточки и загрузка снимка — это не «посмотреть
+     рядом», а отдельный шаг, который надо довести до конца, и панель у
+     края экрана читалась как подсказка сбоку. Окно по центру говорит
+     «сейчас занимаемся этим» однозначно, и места в нём хватает на две
+     колонки полей вместо одной.
+
+     Центрируется `inset: 0` плюс `margin: auto` — так окно стоит по
+     центру и по горизонтали, и по вертикали, и при этом остаётся
+     высотой по содержимому. */
+  .shade { position: fixed; inset: 0; z-index: 40; background: rgba(6, 9, 13, .68);
+           backdrop-filter: blur(2px); animation: shfade .2s ease; }
+  @keyframes shfade { from { opacity: 0; } }
   .drawer {
-    position: fixed; top: 0; right: 0; bottom: 0; z-index: 41;
-    width: min(460px, 100vw); overflow: auto; padding: 20px;
-    background: var(--panel); border-left: 1px solid var(--line);
-    animation: drin .25s cubic-bezier(.2, .7, .2, 1);
+    position: fixed; inset: 0; z-index: 41; margin: auto;
+    width: min(620px, calc(100vw - 28px));
+    height: max-content; max-height: calc(100vh - 56px); overflow: auto;
+    padding: 22px 24px 24px;
+    background: var(--panel); border: 1px solid var(--line-2);
+    border-radius: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+    animation: drin .22s cubic-bezier(.2, .7, .2, 1);
   }
-  @keyframes drin { from { transform: translateX(26px); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
+  @keyframes drin { from { transform: translateY(10px) scale(.985); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .drawer, .shade { animation: none; }
+  }
   .dr-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 4px; }
   .dr-head h2 { flex: 1; margin: 0; font-size: 19px; font-weight: 600; }
   .dr-x {
@@ -51,13 +70,25 @@
     padding: 4px 8px; border-radius: 8px;
   }
   .dr-x:hover { background: var(--panel-2); color: var(--text); }
-  /* В панели форма идёт одной колонкой: две колонки на 460 px дают поля
-     по 200 px, в которые не влезает ни адрес, ни название клиники. */
-  .drawer .form { display: block; }
-  .drawer .form label { display: block; margin-top: 12px; font-size: 12.5px;
-                        color: var(--muted); }
-  .drawer .form label .field { margin-top: 4px; }
-  .drawer .form .wide { margin-top: 12px; }
+  /* В окне форма идёт в две колонки: фамилия и имя, год и пол, телефон
+     и карта — это пары, и на одной строке они читаются как пары. Поля,
+     которым нужна вся ширина (заметка, повод записи), помечены `.wide`. */
+  .drawer .form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+  .drawer .form label { display: block; font-size: 12.5px; color: var(--muted); }
+  .drawer .form label .field { margin-top: 5px; }
+  .drawer .form .wide { grid-column: 1 / -1; }
+  @media (max-width: 560px) { .drawer .form { grid-template-columns: 1fr; } }
+
+  /* Подзаголовок окна: одна строка о том, что здесь делают. */
+  .dr-sub { color: var(--muted); font-size: 12.5px; margin: -2px 0 16px; }
+  /* Разделитель с подписью: анкета -> запись на приём. Без него восемь
+     полей подряд читаются как одна длинная форма без начала и конца. */
+  .dr-sep {
+    grid-column: 1 / -1; display: flex; align-items: center; gap: 10px;
+    margin: 4px 0 -2px; font-size: 10.5px; text-transform: uppercase;
+    letter-spacing: .09em; color: var(--dim); font-weight: 600;
+  }
+  .dr-sep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 
   /* ---- карточка пациента ---- */
   .crumb { margin-bottom: 10px; }
@@ -190,14 +221,16 @@
   .dot.n { background: var(--lv-n); }
   .dot + span { margin-right: 8px; color: var(--muted); }
 
-  /* Портрет. Инициалы на своём цвете: по списку из двадцати фамилий глаз
-     цепляется за пятно раньше, чем читает буквы. Цвет берётся из имени,
-     поэтому у одного пациента он всегда один и тот же. */
+  /* Портрет. По списку из двадцати фамилий глаз цепляется за лицо раньше,
+     чем читает буквы, — и запоминает карточку по нему. Рисунок свой у
+     каждого пациента и всегда один и тот же: см. `avatar.js`. */
   .av {
-    width: 40px; height: 40px; border-radius: 50%; display: grid;
-    place-items: center; font-weight: 700; font-size: 14px; color: #fff;
-    letter-spacing: .5px; text-shadow: 0 1px 2px rgba(0,0,0,.3);
+    width: 40px; height: 40px; border-radius: 50%; flex: none;
+    background: var(--panel-2) center / cover no-repeat;
   }
+
+  .pkinds { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
+  .pkinds .chip { font-size: 9.5px; padding: 2px 7px; }
 
   @media (max-width: 1000px) {
     .prow { grid-template-columns: 44px minmax(0, 1fr) auto;
@@ -229,6 +262,10 @@
     margin-bottom: 7px; width: 100%; text-align: left; color: inherit;
   }
   .study:hover { border-color: rgba(53,201,224,.4); }
+  /* Архивная строка: тот же вид, но не кликается и приглушена — её держат
+     в списке ради истории, а не для открытия. */
+  .study.flat { cursor: default; opacity: .72; }
+  .study.flat:hover { border-color: var(--line); }
   /* «Открыть разбор» прямо в строке снимка: по макету строка ведёт себя
      кнопкой. Вся строка и так ссылка, но без видимой кнопки врач на приёме
      не понимает, что разбор уже посчитан и его можно открыть. */
@@ -252,11 +289,37 @@
   .form .wide { grid-column: 1 / -1; }
   .drop {
     grid-column: 1/-1; border: 1.5px dashed var(--line-2); border-radius: 12px;
-    padding: 22px; text-align: center; color: var(--muted); font-size: 13px;
+    padding: 26px 22px; text-align: center; color: var(--muted); font-size: 13px;
     background: rgba(255,247,237,.015); cursor: pointer;
+    transition: border-color .15s, background .15s;
   }
-  .drop.over { border-color: var(--cyan); background: rgba(53,201,224,.06); }
+  .drop:hover { border-color: var(--line-2); background: rgba(53,201,224,.03); }
+  .drop.over { border-color: var(--cyan); background: rgba(53,201,224,.08); }
+  .drop.has { border-style: solid; border-color: rgba(47,196,178,.5);
+              background: rgba(47,196,178,.06); }
   .drop b { color: var(--text); display: block; margin-bottom: 4px; font-size: 14px; }
+  /* Стрелка над текстом: зона перетаскивания без знака читается как рамка
+     с подписью, и на приёме в неё не тянут — нажимают мимо. */
+  .drop .ico {
+    display: block; width: 34px; height: 34px; margin: 0 auto 10px;
+    border-radius: 50%; border: 1px solid var(--line-2); color: var(--muted);
+    line-height: 32px; font-size: 16px;
+  }
+  .drop.has .ico { border-color: rgba(47,196,178,.5); color: var(--accent); }
+  /* Выбранные файлы — списком с размером: «выбрано 3 файла» не отвечает на
+     вопрос, те ли это файлы, а на приёме путают папки соседних пациентов. */
+  .flist { grid-column: 1/-1; display: flex; flex-direction: column; gap: 4px;
+           font-size: 12px; color: var(--muted); }
+  .flist div { display: flex; gap: 8px; }
+  .flist span { color: var(--dim); font-family: var(--mono); white-space: nowrap; }
+  .flist i { font-style: normal; overflow: hidden; text-overflow: ellipsis;
+             white-space: nowrap; }
+  /* Полоса загрузки: файл КЛКТ уходит минутами, и без неё окно выглядит
+     зависшим — врач жмёт «Загрузить» второй раз. */
+  .upbar { grid-column: 1/-1; height: 4px; border-radius: 3px;
+           background: var(--panel-3); overflow: hidden; }
+  .upbar i { display: block; height: 100%; background: var(--accent);
+             transition: width .2s ease; }
   .err { color: var(--bad); font-size: 12.5px; }
 
   /* Плитки с цифрами: главное состояние читается за секунду, до чтения
@@ -407,6 +470,8 @@
 
 <script src="/vue.global.prod.js"></script>
 <script src="/i18n.js"></script>
+<!-- Портреты пациентов: один генератор на список, карточку и шапку. -->
+<script src="/avatar.js"></script>
 
 <div id="app">
   <header class="hdr">
@@ -457,14 +522,49 @@
           <h2>{{ t("Новый пациент") }}</h2>
           <button class="dr-x" @click="newOpen = false" aria-label="Закрыть">✕</button>
         </div>
+        <div class="dr-sub">{{ t("Карточку заводят в момент звонка — поэтому запись на приём здесь же, а не отдельным шагом") }}</div>
+        <!-- ПОЛЯ НЕ ДЕКОРАТИВНЫЕ. Отчество, пол, телефон и запись сервер
+             принимал и раньше (`PatientIn`), их просто не было в форме:
+             карточка заводилась куцей, а регистратура дозаполняла её
+             потом — то есть никогда. Пол к тому же нужен портрету в
+             списке, иначе он выбирается по хэшу. -->
         <div class="form">
           <label>{{ t("Фамилия") }}<input class="field" v-model="form.last_name"
                  placeholder="обязательно" @keyup.enter="createPatient"></label>
           <label>{{ t("Имя") }}<input class="field" v-model="form.first_name"></label>
-          <label>{{ t("Год рождения") }}<input class="field" type="number" v-model="form.birth_year"
-                 placeholder="например 1985"></label>
-          <label>{{ t("Номер карты") }}<input class="field" v-model="form.card_no"></label>
-          <label class="wide">{{ t("Заметка") }}<input class="field" v-model="form.note"></label>
+          <label>{{ t("Отчество") }}<input class="field" v-model="form.middle_name"></label>
+          <label>{{ t("Пол") }}
+            <select class="field" v-model="form.sex">
+              <option value="">не указан</option>
+              <option value="Ж">женский</option>
+              <option value="М">мужской</option>
+            </select>
+          </label>
+          <label>{{ t("Год рождения") }}<input class="field" type="number"
+                 v-model="form.birth_year" placeholder="например 1985"></label>
+          <label>{{ t("Телефон") }}<input class="field" type="tel"
+                 v-model="form.phone" placeholder="+998 "></label>
+          <label>{{ t("Номер карты") }}<input class="field" v-model="form.card_no"
+                 :placeholder="t('если ведёте свою нумерацию')"></label>
+          <label>{{ t("Откуда узнал о клинике") }}
+            <select class="field" v-model="form.source">
+              <option value="">не спрашивали</option>
+              <option>самообращение</option>
+              <option>рекомендация знакомых</option>
+              <option>направление врача</option>
+              <option>соцсети клиники</option>
+            </select>
+          </label>
+
+          <div class="dr-sep">{{ t("Запись на приём") }}</div>
+          <label>{{ t("Когда") }}<input class="field" type="datetime-local"
+                 v-model="form.appt_at"></label>
+          <label>{{ t("Повод") }}<input class="field" v-model="form.appt_reason"
+                 :placeholder="t('первичный приём')"></label>
+
+          <label class="wide">{{ t("Заметка") }}<input class="field"
+                 v-model="form.note"
+                 :placeholder="t('что важно помнить об этом пациенте')"></label>
           <div class="wide" style="display:flex;gap:8px;justify-content:flex-end">
             <button class="btn-ghost" @click="newOpen = false">{{ t("Отмена") }}</button>
             <button class="btn" @click="createPatient" :disabled="saving">
@@ -483,7 +583,7 @@
           <div class="pgh" v-if="g.rows.length && grouped">
             {{ t(g.label) }} <b>{{ g.rows.length }}</b></div>
         <button class="prow" v-for="p in g.rows" :key="p.id" @click="open(p.id)">
-          <span class="av" :style="avStyle(p)">{{ initials(p.display) }}</span>
+          <span class="av" :style="avStyle(p)"></span>
           <span class="pnm">
             <span class="pnm-top">
               <span class="pname">{{ p.display }}</span>
@@ -491,12 +591,22 @@
             </span>
             <span class="psub">{{ [p.card_no, p.age ? p.age + ' лет' : '']
               .filter(Boolean).join(' · ') }}</span>
+            <!-- ЧТО У ЭТОГО ЧЕЛОВЕКА СНИМАЛИ — ярлыками, а не словами в
+                 колонке «когда». В колонке помещается только ПОСЛЕДНЕЕ
+                 исследование, а врачу на приёме важно другое: есть ли у
+                 пациента скан, есть ли КЛКТ, то есть с чем вообще можно
+                 работать. Цвет у каждой модальности свой и тот же, что в
+                 списке снимков внутри карточки (`.chip` в app.css):
+                 ярлык в списке и строка в карточке — одно и то же. -->
+            <span class="pkinds" v-if="p.kinds && p.kinds.length">
+              <span class="chip" :class="k" v-for="k in p.kinds"
+                    :key="k">{{ kindShort(k) }}</span>
+            </span>
           </span>
           <span class="pwhen">
             <b>{{ dayWord((p.last && p.last.at) || p.last_study_at) }}</b>
-            <!-- Короткий ярлык: полный («Панорамный снимок (ОПТГ)») не
-                 влезает в колонку и наезжает на жалобу. -->
-            <template v-if="p.last"> · {{ kindShort(p.last.kind) }}</template>
+            <!-- Тип снимка переехал в ярлыки под фамилией: здесь он
+                 повторял бы их и наезжал на жалобу. -->
           </span>
           <span class="pcmp" :title="(p.last && p.last.complaints) || ''"
             >{{ (p.last && p.last.complaints) || "" }}</span>
@@ -540,7 +650,7 @@
              и действие. Аллергия и принимаемые лекарства стоят в шапке, а
              не в анкете ниже: это то, что смотрят ДО укола. -->
         <div class="card ph-card">
-          <span class="av av-lg" :style="avStyle(patient)">{{ initials(patient.display) }}</span>
+          <span class="av av-lg" :style="avStyle(patient)"></span>
           <div class="ph-who">
             <h2>{{ patient.display }}<span class="badge-ex"
               v-if="patient.is_example">пример</span></h2>
@@ -569,21 +679,33 @@
             <h2>{{ t("Новый снимок") }}</h2>
             <button class="dr-x" @click="upOpen = false" aria-label="Закрыть">✕</button>
           </div>
+          <!-- Кому грузим — прямо в окне. Снимок уходит В КАРТОЧКУ, и
+               перепутанный пациент стоит дороже всего остального на этом
+               экране: разбор уедет не тому человеку. -->
+          <div class="dr-sub" v-if="patient">{{ t("В карточку") }}:
+            <b style="color:var(--text)">{{ patient.display }}</b><template
+              v-if="patient.card_no"> · {{ patient.card_no }}</template></div>
           <div class="form">
-            <div class="drop" :class="{ over: dragOver }"
+            <div class="drop" :class="{ over: dragOver, has: files.length }"
                  @click="$refs.file.click()"
                  @dragover.prevent="dragOver = true"
                  @dragleave.prevent="dragOver = false"
                  @drop.prevent="onDrop">
-              <b v-if="!files.length">Перетащите файлы сюда или нажмите</b>
-              <b v-else>Выбрано файлов: {{ files.length }}</b>
+              <span class="ico">{{ files.length ? "✓" : "↑" }}</span>
+              <b v-if="!files.length">{{ t("Перетащите файлы сюда или нажмите") }}</b>
+              <b v-else>{{ t("Файлов выбрано") }}: {{ files.length }} · {{ filesSize }}</b>
               <template v-if="!files.length">
                 ZIP с DICOM-серией · снимок JPG или PNG · STL, PLY, OBJ
               </template>
-              <template v-else>{{ files.map(f => f.name).slice(0, 3).join(', ') }}</template>
+              <template v-else>{{ t("нажмите, чтобы выбрать другие") }}</template>
+            </div>
+            <div class="flist" v-if="files.length">
+              <div v-for="f in files.slice(0, 6)" :key="f.name">
+                <i>{{ f.name }}</i><span>{{ mb(f.size) }}</span></div>
+              <div v-if="files.length > 6"><i>…и ещё {{ files.length - 6 }}</i></div>
             </div>
             <input ref="file" type="file" multiple hidden @change="onPick">
-            <label>Тип исследования
+            <label class="wide">{{ t("Тип исследования") }}
               <select class="field" v-model="upKind">
                 <option value="">определить по файлам</option>
                 <option value="cbct">КЛКТ</option>
@@ -592,8 +714,12 @@
                 <option value="ios">Интраоральный скан</option>
               </select>
             </label>
-            <div style="display:flex;align-items:flex-end;justify-content:flex-end;gap:8px">
-              <button class="btn-ghost" @click="upOpen = false">Отмена</button>
+            <div class="upbar" v-if="uploading"><i :style="{ width: upDone + '%' }"></i></div>
+            <div class="wide" style="display:flex;align-items:center;gap:8px">
+              <span class="dim" style="font-size:11.5px;flex:1">{{ uploading
+                ? t("Файл уходит частями — окно можно не закрывать")
+                : t("Разбор начнётся сам, как только файл загрузится") }}</span>
+              <button class="btn-ghost" @click="upOpen = false">{{ t("Отмена") }}</button>
               <button class="btn" @click="upload" :disabled="uploading || !files.length">
                 {{ uploading ? t('Загрузка…') + ` ${upDone}%` : t('Загрузить') }}</button>
             </div>
@@ -667,7 +793,15 @@
           <span class="n">{{ studies.length }}</span></div>
 
           <div class="card">
-            <a class="study" v-for="st in studies" :key="st.id" :href="st.view_url">
+            <!-- Строка открывается, только если есть что открывать.
+                 У архивной записи адреса нет (сервер отдаёт пустой), и она
+                 рисуется не ссылкой: по ссылке, ведущей в пустой экран,
+                 врач жмёт ровно один раз, а перестаёт доверять списку
+                 насовсем. -->
+            <component :is="st.view_url ? 'a' : 'div'" class="study"
+                       :class="{ flat: !st.view_url }"
+                       v-for="st in studies" :key="st.id"
+                       :href="st.view_url || null">
               <span class="chip" :class="st.kind">{{ kindShort(st.kind) }}</span>
               <span>
                 <div>{{ st.kind_label }}</div>
@@ -681,11 +815,54 @@
                 </div>
               </span>
               <span class="st" :class="'st-' + st.status">{{ statusText(st) }}</span>
-              <span class="go" v-if="st.status === 'ready'">{{ t("Открыть разбор") }}</span>
+              <span class="go" v-if="st.status === 'ready' && st.view_url"
+                >{{ t("Открыть разбор") }}</span>
               <span v-else></span>
-            </a>
+            </component>
             <div class="empty" v-if="!studies.length">
               {{ t("Исследований пока нет") }}</div>
+          </div>
+
+        <div class="sect" id="s-photo">{{ t("Фотопротокол") }}
+          <span class="n" v-if="photos.length">{{ photos.length }}</span></div>
+
+          <div class="card">
+            <div class="card-t"><span class="dim"
+              style="font-weight:400">{{ photoCount }}</span></div>
+            <div class="err" v-if="photoError">{{ photoError }}</div>
+            <div class="pgrid">
+              <div class="pslot" v-for="sl in photoGrid" :key="sl.key"
+                   :class="{ filled: sl.items.length, busy: photoBusy === sl.key }"
+                   @dragover.prevent @drop.prevent="dropPhotos(sl.key, $event)">
+                <div class="pslot-h">{{ t(sl.label) }}</div>
+                <template v-if="sl.items.length">
+                  <div class="pshot" v-for="ph in sl.items" :key="ph.id">
+                    <img :src="ph.url" :alt="sl.label" loading="lazy"
+                         @click="openLightbox(ph)">
+                    <div class="pshot-b">
+                      <span class="dim">{{ fmtDate(ph.taken_at || ph.uploaded_at) }}</span>
+                      <button class="pdel" :class="{ armed: isArmed(ph) }"
+                              @click.stop="removePhoto(ph)"
+                              :title="t('Удалить снимок')">
+                        {{ isArmed(ph) ? t("точно?") : "×" }}</button>
+                    </div>
+                  </div>
+                </template>
+                <label class="pdrop">
+                  <input type="file" accept="image/*" multiple hidden
+                         @change="pickPhotos(sl.key, $event)">
+                  <span v-if="photoBusy === sl.key">{{ t("Загружаем…") }}</span>
+                  <span v-else-if="sl.items.length">+ {{ t("ещё") }}</span>
+                  <span v-else>{{ t("Перетащите снимок или нажмите") }}</span>
+                </label>
+              </div>
+            </div>
+            <div class="draft" style="margin-top:14px">
+              Снимки уменьшаются до 2000 px по длинной стороне и хранятся
+              рядом с исследованиями пациента. Дата берётся из EXIF камеры —
+              по ней сравнивают «до» и «после», а не по дате загрузки.
+              Автоматический анализ фотографий не выполняется.
+            </div>
           </div>
 
         <div class="sect">{{ t("Состояние по всем исследованиям") }}</div>
@@ -714,58 +891,19 @@
             </div>
           </div>
 
-<div class="two-col">
-            <div class="card" v-if="summary.attention && summary.attention.length">
-              <div class="card-t">{{ t("Требует внимания") }}</div>
-              <div class="f-row" :class="f.severity"
-                   v-for="(f, i) in summary.attention.slice(0, 6)" :key="i">
-                <div class="f-head">
-                  <span class="src">{{ f.source_label }}</span>
-                  <span class="tooth-tag" v-for="tth in (f.teeth || []).slice(0, 4)"
-                        :key="tth">{{ tth }}</span>
-                  <span class="f-text">{{ f.text }}</span>
-                </div>
-              </div>
-              <button class="btn-sm" v-if="summary.counts.attention > 6"
-                      @click="jump('s-findings')" style="float:none;margin-top:4px">
-                {{ t("Показать все") }} ({{ summary.counts.attention }})</button>
-            </div>
+        <!-- РАЗДЕЛОВ «ТРЕБУЕТ ВНИМАНИЯ», «ЧТО МОЖНО ПОСЧИТАТЬ» И
+             «НАХОДКИ» В КАРТОЧКЕ БОЛЬШЕ НЕТ.
 
-            <div class="card">
-              <div class="card-t">{{ t("Что можно посчитать") }}</div>
-              <div class="cover" v-for="c in coverage" :key="c.name">
-                <span class="dot" :class="c.ok ? 'y' : 'n'"></span>
-                <span>{{ c.name }}
-                  <div class="sub" v-if="!c.ok">{{ c.why }}</div>
-                  <div class="sub" v-else-if="c.extra">{{ c.extra }}</div></span>
-              </div>
-            </div>
-          </div>
+             Они повторяли разбор: тот же список находок, те же основания
+             и та же лента — только без снимка рядом, без отметок врача и
+             без возможности что-либо с находкой сделать. Врач прочитывал
+             их дважды, а решение принимал всё равно в разборе. Сводка
+             осталась плитками выше (сколько находок и сколько из них
+             требуют внимания), сами находки живут там, где их разбирают.
 
-        <div class="sect" id="s-findings">{{ t("Находки") }}
-          <span class="n" v-if="summary.counts">{{ summary.counts.total }}</span></div>
-
-          <div class="card">
-            <div v-for="grp in findingGroups" :key="grp.role">
-              <div class="role-h">{{ grp.label }} · {{ grp.items.length }}</div>
-              <div class="f-row" :class="f.severity"
-                   v-for="(f, i) in grp.items" :key="i">
-                <div class="f-head">
-                  <span class="src">{{ f.source_label }}</span>
-                  <span class="tooth-tag" v-for="tth in (f.teeth || []).slice(0, 6)"
-                        :key="tth">{{ tth }}</span>
-                  <span class="f-text">{{ f.text }}</span>
-                  <button class="f-more" v-if="f.basis || f.action" @click="toggle(f)">
-                    {{ isOpen(f) ? t("свернуть") : t("на чём основано") }}</button>
-                </div>
-                <div class="f-basis" v-if="isOpen(f)">
-                  <div v-if="f.basis">{{ f.basis }}</div>
-                  <div v-if="f.action">→ {{ f.action }}</div>
-                </div>
-              </div>
-            </div>
-            <div class="empty" v-if="!findingGroups.length">{{ t("Находок нет") }}</div>
-          </div>
+             Данные для них по-прежнему считаются (`summary.attention`,
+             `coverage`, `findingGroups`) — вернуть раздел значит вернуть
+             разметку, а не писать его заново. -->
 
         <div class="sect" id="s-plan">{{ t("План лечения") }}
           <span class="n" v-if="planCount">{{ planCount }}</span></div>
@@ -824,48 +962,6 @@
             </template>
           </div>
 
-        <div class="sect" id="s-photo">{{ t("Фотопротокол") }}
-          <span class="n" v-if="photos.length">{{ photos.length }}</span></div>
-
-          <div class="card">
-            <div class="card-t"><span class="dim"
-              style="font-weight:400">{{ photoCount }}</span></div>
-            <div class="err" v-if="photoError">{{ photoError }}</div>
-            <div class="pgrid">
-              <div class="pslot" v-for="sl in photoGrid" :key="sl.key"
-                   :class="{ filled: sl.items.length, busy: photoBusy === sl.key }"
-                   @dragover.prevent @drop.prevent="dropPhotos(sl.key, $event)">
-                <div class="pslot-h">{{ t(sl.label) }}</div>
-                <template v-if="sl.items.length">
-                  <div class="pshot" v-for="ph in sl.items" :key="ph.id">
-                    <img :src="ph.url" :alt="sl.label" loading="lazy"
-                         @click="openLightbox(ph)">
-                    <div class="pshot-b">
-                      <span class="dim">{{ fmtDate(ph.taken_at || ph.uploaded_at) }}</span>
-                      <button class="pdel" :class="{ armed: isArmed(ph) }"
-                              @click.stop="removePhoto(ph)"
-                              :title="t('Удалить снимок')">
-                        {{ isArmed(ph) ? t("точно?") : "×" }}</button>
-                    </div>
-                  </div>
-                </template>
-                <label class="pdrop">
-                  <input type="file" accept="image/*" multiple hidden
-                         @change="pickPhotos(sl.key, $event)">
-                  <span v-if="photoBusy === sl.key">{{ t("Загружаем…") }}</span>
-                  <span v-else-if="sl.items.length">+ {{ t("ещё") }}</span>
-                  <span v-else>{{ t("Перетащите снимок или нажмите") }}</span>
-                </label>
-              </div>
-            </div>
-            <div class="draft" style="margin-top:14px">
-              Снимки уменьшаются до 2000 px по длинной стороне и хранятся
-              рядом с исследованиями пациента. Дата берётся из EXIF камеры —
-              по ней сравнивают «до» и «после», а не по дате загрузки.
-              Автоматический анализ фотографий не выполняется.
-            </div>
-          </div>
-
       </template>
     </template>
   </main>
@@ -890,9 +986,17 @@ if (window.i18n) window.i18n.onChange(v => { lang.value = v; });
 const t = (s) => (lang.value, window.i18n ? window.i18n.t(s) : s);
 
 const KIND_SHORT = { cbct: "КЛКТ", ios: "Скан", opg: "ОПТГ", periapical: "Прицельный" };
+
+/* Пустая анкета одним объектом: форма чистится и при открытии, и после
+   сохранения, а два списка полей в двух местах уже разъезжались. */
+const EMPTY_PATIENT = {
+  last_name: "", first_name: "", middle_name: "", sex: "",
+  birth_year: null, phone: "", card_no: "", source: "",
+  appt_at: "", appt_reason: "", note: "",
+};
 const STATUS = {
   ready: "готово", processing: "считается", queued: "в очереди",
-  uploaded: "загружено", error: "ошибка",
+  uploaded: "загружено", error: "ошибка", archived: "архив клиники",
 };
 
 createApp({
@@ -901,7 +1005,7 @@ createApp({
       view: "list",
       patients: [], loading: true, query: "",
       newOpen: false, saving: false, formError: "",
-      form: { last_name: "", first_name: "", birth_year: null, card_no: "", note: "" },
+      form: { ...EMPTY_PATIENT },
       patient: null, studies: [], registration: {}, summary: {},
       profile: null, noteDraft: "", noteState: "",
       plan: {}, planLoaded: false, composed: null, composing: false,
@@ -1036,18 +1140,33 @@ createApp({
       }
       state.saving = true;
       try {
-        const body = { ...state.form, birth_year: +state.form.birth_year || null };
+        /* «Откуда узнал» колонки в базе не имеет и заводить её ради одного
+           поля не стоит — оно дописывается в заметку, где регистратура и
+           так пишет такие вещи своими словами. */
+        const src = String(state.form.source || "").trim();
+        const note = [String(state.form.note || "").trim(),
+                      src ? "обращение: " + src : ""].filter(Boolean).join("; ");
+        const body = { ...state.form, note,
+                       birth_year: +state.form.birth_year || null };
+        delete body.source;
         const d = await api("/api/patients", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
         });
         state.newOpen = false;
-        state.form = { last_name: "", first_name: "", birth_year: null,
-                       card_no: "", note: "" };
+        state.form = { ...EMPTY_PATIENT };
         open(d.id);
       } catch (e) { state.formError = e.message; }
       finally { state.saving = false; }
     }
+
+    /* Размер файла словами. Папка КЛКТ весит сотни мегабайт, и это
+       единственный способ на глаз отличить «выбрал серию» от «выбрал одну
+       картинку из серии» до того, как загрузка уйдёт. */
+    const mb = n => n >= 1048576 ? (n / 1048576).toFixed(n > 10485760 ? 0 : 1) + " МБ"
+                                 : Math.max(1, Math.round(n / 1024)) + " КБ";
+    const filesSize = computed(
+      () => mb(state.files.reduce((a, f) => a + (f.size || 0), 0)));
 
     function onPick(e) { state.files = [...e.target.files]; }
     function onDrop(e) {
@@ -1211,20 +1330,14 @@ createApp({
     /* Инициалы и цвет портрета. Цвет берётся из имени, поэтому у одного
        пациента он всегда один и тот же: по списку глаз цепляется за пятно
        раньше, чем читает буквы. */
-    const AV_TONES = [
-      ["#2fc4b2", "#1b6f8f"], ["#7d7ae8", "#4b3f9e"], ["#e5a53f", "#a35f1f"],
-      ["#4cb782", "#1f6b52"], ["#e0796c", "#8f3b3b"], ["#56b8d6", "#2a6a8f"],
-    ];
-    function initials(name) {
-      return String(name || "").split(/\s+/).filter(Boolean).slice(0, 2)
-        .map(w => w[0]).join("").toUpperCase();
-    }
+    const initials = n => actinaAvatar.initials(n);
+    /* Лицо пациента. Ключ — ИДЕНТИФИКАТОР карточки, а не ФИО: врач
+       исправляет опечатку в фамилии, и человек не должен от этого
+       менять внешность. Пол и возраст уходят в генератор из самой
+       карточки — на них держится всё сходство (см. avatar.js). */
     function avStyle(p) {
-      let h = 0;
-      const key = String(p.id || p.display || "");
-      for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
-      const [a, b] = AV_TONES[Math.abs(h) % AV_TONES.length];
-      return { background: `linear-gradient(135deg, ${a}, ${b})` };
+      return actinaAvatar.style(String(p.id || p.display || ""),
+        { sex: p.sex, age: p.age, birth_year: p.birth_year });
     }
 
     /* Что со строкой пациента. Порядок вопросов такой же, как у врача:
@@ -1575,7 +1688,7 @@ createApp({
       planStages, composePlan, t, lang,
       planCount, kindsLine, findingGroups, isOpen, toggle,
       go, open, jump, createPatient, searchDebounced, upload, onPick, onDrop,
-      fmtDate, statusText, rowStatus, reviewDone, initials, avStyle,
+      fmtDate, statusText, rowStatus, reviewDone, initials, avStyle, mb, filesSize,
       sexWord, isFlag, saveNote,
       retry, photoGrid, photoCount, pickPhotos, dropPhotos, movePhoto, removePhoto, isArmed,
       openLightbox, closeLightbox,

@@ -884,10 +884,20 @@ async def cbct_review(case_id: str, body: dict = Body(...)):
 
     Отклонённая находка не попадает в план — ради этого проверка и нужна.
 
-    При ПОДТВЕРЖДЕНИИ обязателен комментарий своими словами (§7 спеки):
-    подпись без собственных слов — это кнопка «ок», а не проверка. При
-    отклонении комментарий не обязателен: «не вижу этого на срезе» и так
-    понятно, а лишнее поле на пути к «нет» заставляет соглашаться.
+    КОММЕНТАРИЙ НЕОБЯЗАТЕЛЕН — И ЭТО ОТСТУПЛЕНИЕ ОТ §7 СПЕКИ.
+
+    Там он требовался при подтверждении: подпись без собственных слов
+    врача — это кнопка «ок», а не проверка. Требование по сути верное, но
+    в этой цене: находок на кейсе полтора-два десятка, и абзац на каждую
+    означает, что разбор не доводят до конца вовсе. Проверка, которую
+    обходят, хуже проверки, которой нет.
+
+    Если комментарий ПРИШЁЛ, он по-прежнему проверяется тем же правилом:
+    пустое согласие и скопированный текст ИИ не принимаются. То есть
+    отказались мы от обязательности, а не от требований к содержанию.
+
+    Вернуть обязательность — это снять `if comment` ниже; форма для ввода
+    комментария во фронте осталась на месте (`openReviewForm`).
     """
     c = cbct.get_case(case_id)
     if c is None:
@@ -907,7 +917,7 @@ async def cbct_review(case_id: str, body: dict = Body(...)):
     bad = cbct.level_override_problem(level)
     if bad:
         return JSONResponse({"error": bad, "field": "level"}, status_code=400)
-    if state == "confirmed":
+    if state == "confirmed" and comment.strip():
         bad = cbct.comment_problem(comment, _cached_finding(c, key))
         if bad:
             return JSONResponse({"error": bad, "field": "comment"},
@@ -1052,11 +1062,17 @@ async def cbct_sign(case_id: str, body: dict = Body(...)):
 
 @app.get("/api/cbct/report/{case_id}")
 async def cbct_report_pdf(case_id: str, kind: str = Query("doctor"),
-                          force: int = Query(0)):
+                          force: int = Query(0), inline: int = Query(0)):
     """PDF-заключение: `kind=doctor` врачу, `kind=patient` пациенту.
 
     GET, потому что это ссылка, которую врач открывает и сохраняет. Жалобы
     в адрес не кладём — сервер берёт их сам из карточки визита.
+
+    `inline=1` — ПОКАЗАТЬ, а не скачать. Разница в одном заголовке, но без
+    неё предпросмотр не работает вовсе: при `attachment` браузер забирает
+    файл и НИЧЕГО не рисует, а окно предпросмотра остаётся белым. Ровно это
+    и видел врач: отчёт скачивался, окно пустовало, и выглядело оно как
+    поломка. Скачивание осталось — отдельной ссылкой без этого ключа.
 
     ОТЧЁТ ТОЛЬКО ПОСЛЕ РАЗБОРА ВСЕХ НАХОДОК (спека §7). `force=1` оставлен
     для разработки и прямо помечает бумагу черновиком — в интерфейсе эта
@@ -1094,7 +1110,11 @@ async def cbct_report_pdf(case_id: str, kind: str = Query("doctor"),
     # Имя файла латиницей: в заголовке Content-Disposition кириллица
     # требует отдельного кодирования, а часть программ его не понимает.
     name = f'stomadent_{kind}_{case_id}.pdf'
-    return FileResponse(path, media_type="application/pdf", filename=name)
+    # Имя оставляем и при показе: с ним файл сохранится по-человечески,
+    # если врач нажмёт «сохранить» уже из просмотра.
+    return FileResponse(path, media_type="application/pdf", filename=name,
+                        content_disposition_type="inline" if inline
+                                                 else "attachment")
 
 
 def _voxel_model(c: dict) -> str | None:
@@ -1614,6 +1634,11 @@ def _study_view_url(st: dict) -> str:
     ждал, пока тот пересчитается другой сетью. Модель — часть адреса, а не
     подразумеваемое состояние.
     """
+    # Архивную строку открывать нечем: файла у нас нет. Пустой адрес —
+    # признак для интерфейса, что строка не ссылка (см. `.study` в
+    # patients.html); ссылка в никуда хуже её отсутствия.
+    if st.get("status") == "archived":
+        return ""
     case = st.get("legacy_case") or ""
     if st["kind"] == "cbct" and case:
         return f"/cbct/{case}/{st.get('model') or 'sp'}"

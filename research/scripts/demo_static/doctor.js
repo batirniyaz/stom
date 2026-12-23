@@ -15,6 +15,32 @@
   const KEY = "actina_doctor";
   const OLD = "stomadent-doctor";          // имя из прежней версии подписи
 
+  /* ПРОФИЛЬ ПО УМОЛЧАНИЮ — ЗАПОЛНЕННЫЙ, А НЕ ПУСТОЙ.
+   *
+   * Пустая анкета из девяти полей и кружок с буквами «ВР» — это не
+   * «чисто», это «здесь ничего нет». Экран профиля показывают на приёме
+   * и на показе, и первым делом по нему судят, доведён продукт или
+   * брошен на середине.
+   *
+   * Врач вымышленный, и это сказано на самой странице отдельной строкой,
+   * которая гаснет, как только он сохранит своё. Имя взято то же, что
+   * стояло подсказкой в поле, — нового человека в код не заводим.
+   *
+   * ВАЖНО: `demo: true` остаётся в данных, пока их не сохранили своими.
+   * По нему страница и отличает «мы это подставили» от «врач это ввёл»;
+   * само по себе значение по умолчанию в подпись под находками не
+   * попадает — подпись врач ставит руками, вводя имя в поле. */
+  const DEMO = {
+    demo: true,
+    name: "Каримова Мадина", sex: "Ж",
+    spec: "стоматолог-терапевт, рентгенолог",
+    clinic: "ProAxis, Нукус",
+    years: "11", phone: "+998 61 222 14 07", mail: "—",
+    lic: "СТ-2021-0417", langs: "русский, каракалпакский, узбекский",
+    about: "Веду терапевтический приём и разбираю КЛКТ. Интересует "
+         + "эндодонтия под микроскопом и планирование имплантации.",
+  };
+
   function read() {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
@@ -24,7 +50,7 @@
       try { legacy = localStorage.getItem(OLD) || ""; } catch (e) {}
       d = legacy ? { name: legacy } : null;
     }
-    return d || { name: "", spec: "", clinic: "" };
+    return d || { ...DEMO };
   }
 
   function save(d) {
@@ -41,6 +67,18 @@
       .map(w => w[0]).join("").toUpperCase() || "ВР";
   }
 
+  /* Кружок врача: загруженное фото, иначе нарисованный портрет, иначе
+     инициалы. Последняя ступень нужна не для красоты — `avatar.js`
+     подключён не на всех экранах, и шапка не должна от этого пустеть. */
+  function avatarHtml(d) {
+    const src = d.photo
+      || (window.actinaAvatar ? actinaAvatar.portrait("doctor:" + (d.name || ""),
+                                                      { sex: d.sex }) : "");
+    return src
+      ? `<span class="doc-av" style="background-image:url('${src}')"></span>`
+      : `<span class="doc-av">${initials(d.name || "Врач")}</span>`;
+  }
+
   function style() {
     if (document.getElementById("doctor-css")) return;
     const el = document.createElement("style");
@@ -49,13 +87,14 @@
       .doc-btn {
         display: inline-flex; align-items: center; gap: 8px;
         background: none; border: 1px solid transparent; color: var(--text);
-        border-radius: 99px; padding: 3px 11px 3px 3px; font-size: 13px;
+        border-radius: 99px; padding: 3px; font-size: 13px;
       }
       .doc-btn:hover { border-color: var(--line); background: var(--panel-2); }
       .doc-av {
-        width: 28px; height: 28px; border-radius: 50%; display: grid;
+        width: 30px; height: 30px; border-radius: 50%; display: grid;
         place-items: center; font-size: 11px; font-weight: 700; color: #04211d;
-        background: linear-gradient(135deg, #2fc4b2, #1b6f8f); flex: none;
+        background: linear-gradient(135deg, #2fc4b2, #1b6f8f);
+        background-size: cover; background-position: center; flex: none;
       }
       .doc-modal {
         position: fixed; inset: 0; z-index: 90; display: grid;
@@ -150,9 +189,15 @@
     const btn = document.createElement("button");
     btn.className = "doc-btn";
     btn.type = "button";
-    btn.title = "Профиль врача";
-    btn.innerHTML = `<span class="doc-av">${initials(d.name || "Врач")}</span>`
-                  + `<span class="doc">${who.replace(/[<>&]/g, "")}</span>`;
+    /* ИМЕНИ В ШАПКЕ БОЛЬШЕ НЕТ, остался портрет.
+
+       Шапка одна на все экраны, а фамилия с именем растягивала её правый
+       край: на разборе он отодвигал полосу пациента, и ширина шапки
+       зависела от того, кто вошёл. Кто вошёл, видно по лицу; имя целиком —
+       в подсказке и на самой странице профиля, куда кнопка и ведёт. */
+    btn.title = who + " · профиль врача";
+    btn.setAttribute("aria-label", btn.title);
+    btn.innerHTML = avatarHtml(d);
     /* Клик по имени ведёт на СТРАНИЦУ профиля, а не открывает окно: у
        профиля появились счётчики работы, язык и выход, и окном это уже не
        живёт. Окно `openProfile` оставлено — им пользуются экраны, где

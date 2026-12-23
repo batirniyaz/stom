@@ -8,6 +8,7 @@
 <script src="/auth.js"></script>
 <script>actinaAuth.guard();</script>
 <script src="/i18n.js"></script>
+<script src="/avatar.js"></script>
 <script src="/doctor.js"></script>
 <style>
   /* Профиль врача отдельной СТРАНИЦЕЙ, а не окном поверх списка.
@@ -15,7 +16,10 @@
      задачи — кто я (имя уходит в заключение), сколько я уже разобрал и
      как отсюда выйти, — и окно, которое надо закрыть, чтобы увидеть
      список, для этого не годится. */
-  main { max-width: 1120px; margin: 0 auto; padding: 22px 20px 60px; }
+  /* Ширина общая со списком пациентов (`--page-w`): шапка выровнена
+     по ней, и своя ширина здесь развела бы их снова. */
+  main { max-width: var(--page-w); margin: 0 auto;
+         padding: 22px var(--page-pad) 60px; }
   .crumb { margin-bottom: 14px; }
   .crumb a { color: var(--muted); text-decoration: none; font-size: 13px; }
   .crumb a:hover { color: var(--text); }
@@ -49,6 +53,12 @@
   }
   .chip b { color: var(--text); font-family: var(--mono); font-weight: 500;
             margin-left: 5px; }
+  .demo-note {
+    margin-top: 10px; font-size: 12px; color: var(--warn);
+    background: rgba(214, 163, 39, .10); border: 1px solid rgba(214, 163, 39, .35);
+    border-radius: 9px; padding: 6px 10px; display: inline-block;
+  }
+  .demo-note[hidden] { display: none; }
 
   .tiles { display: grid; gap: 10px; margin-bottom: 14px;
            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
@@ -141,6 +151,8 @@
       <h1 id="h-name">Врач</h1>
       <div class="sub" id="h-sub">—</div>
       <div class="chips" id="h-chips"></div>
+      <div class="demo-note" id="demo-note" hidden>Профиль заполнен для
+        показа — замените поля своими и нажмите «Сохранить».</div>
     </div>
   </div>
 
@@ -264,14 +276,22 @@
     if (d.langs) chips.push(`<span class="chip">Приём<b>${
       String(d.langs).replace(/[<>&]/g, "")}</b></span>`);
     $("h-chips").innerHTML = chips.join("");
+    /* Портрет вместо инициалов: та же картинка, что стоит у врача в
+       шапке на всех экранах (`avatar.js`). Загруженное фото её
+       перебивает — оно и есть настоящее. */
+    const src = d.photo || (window.actinaAvatar
+      ? actinaAvatar.portrait("doctor:" + (d.name || ""), { sex: d.sex }) : "");
+    const cur = $("av");
+    if (cur.tagName === "IMG") cur.outerHTML = `<span class="av-big" id="av"></span>`;
     const av = $("av");
-    if (d.photo) {
-      av.outerHTML = `<img class="av-big" id="av" src="${d.photo}" alt="">`;
-    } else {
-      const cur = $("av");
-      if (cur.tagName === "IMG") cur.outerHTML = `<span class="av-big" id="av"></span>`;
-      $("av").textContent = initials(d.name);
-    }
+    av.textContent = src ? "" : initials(d.name);
+    av.style.backgroundImage = src ? `url('${src}')` : "";
+    av.style.backgroundSize = "cover";
+    av.style.backgroundPosition = "center";
+    // Строка про демонстрационный профиль гаснет, как только врач сохранил
+    // своё: после этого она была бы неправдой.
+    const dm = $("demo-note");
+    if (dm) dm.hidden = !d.demo;
   }
 
   const d = D.read();
@@ -281,6 +301,7 @@
   $("save").onclick = () => {
     const next = { ...D.read() };
     for (const f of FIELDS) next[f] = $(EL[f]).value.trim();
+    delete next.demo;             // сохранил своё — профиль больше не демо
     D.save(next);
     paint(next);
     D.mountWho("who");

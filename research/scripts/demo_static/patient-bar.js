@@ -105,7 +105,10 @@
         if (!isNaN(d)) label += " " + d.toLocaleDateString("ru-RU",
           { day: "2-digit", month: "2-digit" });
       }
-      const title = busy ? `${s.kind_label}: ${s.status}` : s.kind_label;
+      // Архивная запись не «в работе», а «файла нет»: статус словом, иначе
+      // в подсказке висит английское `archived`.
+      const state = s.status === "archived" ? "архив клиники, файла нет" : s.status;
+      const title = busy ? `${s.kind_label}: ${state}` : s.kind_label;
       return `<a class="pb-st${s.current ? " on" : ""}${busy ? " busy" : ""}"
                  href="${busy ? "#" : s.view_url}" title="${esc(title)}"
                 >${label}${busy ? " ·" : ""}</a>`;
