@@ -40,9 +40,18 @@ if (-not (Test-Path $script)) {
     exit 1
 }
 
+# Запуск через wscript, а НЕ напрямую powershell.exe: планировщик не умеет
+# прятать окно консоли, и -WindowStyle Hidden всё равно даёт вспышку окна
+# каждые две минуты. Обёртка стартует процесс скрытым с самого начала и
+# возвращает его код выхода, поэтому LastTaskResult остаётся осмысленным.
+$hidden = Join-Path $PSScriptRoot 'deploy_hidden.vbs'
+if (-not (Test-Path $hidden)) {
+    Write-Host "НЕ НАЙДЕН: $hidden" -ForegroundColor Red
+    exit 1
+}
 $action = New-ScheduledTaskAction `
-    -Execute 'powershell.exe' `
-    -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`"" `
+    -Execute 'wscript.exe' `
+    -Argument "`"$hidden`"" `
     -WorkingDirectory $root
 
 # Триггер: при входе в систему, дальше повтор каждые $minutes бессрочно.
