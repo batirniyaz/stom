@@ -1,0 +1,67 @@
+# Проверки на PR. Бегут на раннерах GitHub и машины с данными не касаются.
+#
+# Тестов и линтеров в проекте нет, поэтому здесь ровно три вещи, каждая из
+# которых уже ловила настоящую ошибку:
+#   1. синтаксис Python — падение на импорте роняет весь сервер;
+#   2. синтаксис inline-скриптов фронта — симптом «пустая страница без ошибок»;
+#   3. данные пациентов, веса и ключи в диффе — ошибка необратимая.
+#
+# Ни весов, ни датасетов, ни секретов здесь не нужно: ничего не импортируется
+# и не запускается, проверяется только текст.
+
+name: Проверки
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Синтаксис и гигиена
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Забрать код
+        uses: actions/checkout@v4
+        with:
+          # Нужна вся история: сравниваем ветку с базой PR.
+          fetch-depth: 0
+
+      - name: Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Синтаксис Python
+        # compileall ничего не импортирует — ни torch, ни весов здесь не надо.
+        run: python -m compileall -q research/scripts scripts
+
+      - name: Синтаксис фронта и importmap
+        run: python scripts/check_frontend.py
+
+      - name: Данные пациентов, веса и ключи
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Только добавленные и изменённые: удалённый файл проверять нечего.
+          # Через NUL, иначе путь с пробелом разъедется на два аргумента.
+          git diff --name-only --diff-filter=AM "$BASE" "$HEAD" \
+            | tr '\n' '\0' \
+            | xargs -0 -r python scripts/check_no_data.py
+
+      - name: Имена пациентов — напоминание
+        if: always()
+        run: |
+          echo "Автоматически это не проверяется и проверено быть не может."
+          echo "ФИО пациента не должно попасть ни в код, ни в комментарий,"
+          echo "ни в документацию, ни в имя файла. Для ссылки на замер"
+          echo "достаточно идентификатора кейса."
