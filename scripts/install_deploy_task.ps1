@@ -48,10 +48,24 @@ $action = New-ScheduledTaskAction `
 # Триггер: при входе в систему, дальше повтор каждые $minutes бессрочно.
 # Повторение задаётся через вспомогательный -Once триггер: у -AtLogOn своего
 # параметра повторения нет.
-$trigger = New-ScheduledTaskTrigger -AtLogOn
-$helper = New-ScheduledTaskTrigger -Once -At (Get-Date) `
+#
+# -User ОБЯЗАТЕЛЕН. Без него -AtLogOn означает «при входе ЛЮБОГО
+# пользователя», а такая задача затрагивает чужие сеансы и регистрируется
+# только с правами администратора — Register-ScheduledTask отвечает
+# «Access is denied», ничего не поясняя. Нам нужен вход конкретного
+# пользователя, так что ограничение здесь и по смыслу верное.
+$atLogon = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+$now = New-ScheduledTaskTrigger -Once -At (Get-Date) `
     -RepetitionInterval (New-TimeSpan -Minutes $minutes)
-$trigger.Repetition = $helper.Repetition
+$atLogon.Repetition = $now.Repetition
+
+# ДВА триггера, и второй обязателен. Триггер «при входе» активирует повтор
+# только в момент входа, а он к моменту установки уже прошёл: задача
+# создавалась в уже открытом сеансе, и «Следующий запуск» оставался ПУСТЫМ —
+# цикл не начался бы до следующего входа в систему. Проверено на первой
+# установке. Триггер -Once со временем старта «сейчас» запускает повтор
+# немедленно, а -AtLogOn подхватывает его после перезагрузки.
+$trigger = @($atLogon, $now)
 
 # Interactive: задача идёт от текущего пользователя и только когда он вошёл —
 # иначе не будет доступа к Credential Manager (см. шапку файла).
