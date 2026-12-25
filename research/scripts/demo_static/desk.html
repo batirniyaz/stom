@@ -1,0 +1,965 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Actina — рабочий стол</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Тема — до стилей: иначе тёмная мигает белым экраном. -->
+<script src="/theme.js"></script>
+<script src="/buddy.js" defer></script>
+<link rel="stylesheet" href="/app.css">
+<script src="/auth.js"></script>
+<script src="/doctor.js"></script>
+<script>actinaAuth.guard();</script>
+<link rel="stylesheet" href="/patients.css">
+<link rel="stylesheet" href="/desk.css">
+<link rel="stylesheet" href="/stats.css">
+<link rel="stylesheet" href="/teeth.css">
+
+<script src="/vue.global.prod.js"></script>
+<script src="/i18n-uz.js"></script>
+<script src="/i18n.js"></script>
+<script src="/avatar.js"></script>
+<script src="/kit.js"></script>
+<script src="/patient-note.js"></script>
+<script src="/papers.js"></script>
+<script src="/teeth.js"></script>
+<script src="/backdrop.js"></script>
+<script src="/stats.js"></script>
+
+<div id="app">
+  <header class="hdr">
+    <a class="wm" href="/" title="На главную"><i></i>Actina</a>
+    <a class="home-link" href="/" :title="t('На главную')" :aria-label="t('На главную')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+        ><path d="M13 4H5v16h8M10 12h10M16.500 8.500L20 12l-3.500 3.500"/></svg><span>{{ t("Выйти") }}</span></a>
+    <div class="hdr-right">
+      <div id="lang-switch"></div>
+      <button class="icon-btn" type="button" @click="toggleTheme"
+              title="Сменить тему" aria-label="Сменить тему">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+          <circle cx="9" cy="9" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M9 1.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/></svg>
+      </button>
+      <div class="who" id="who"></div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- ---------------- блоки ---------------- -->
+    <template v-if="!sec">
+      <!-- Страницы листаются вправо: блоки, дальше графики (stats.js). -->
+      <desk-stats :appts="appts" :studies="studies" :full="full" :t="t" :fmt="fmt" :kinds="KINDS">
+        <template #day>
+          <div class="day-h"><h1 class="datum"><b>{{ new Date(new Date()).getDate() }}</b><span>{{ fmt(new Date(), { weekday: "long" }) }}<small>{{ fmt(new Date(), { month: "long", year: "numeric" }) }}</small></span></h1>
+            <span class="wx" v-if="wx" :title="t(wx.name) + ', ' + place.city">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="wx.icon"/></svg>
+              {{ wx.temp }}°</span></div>
+        </template>
+          <nav class="tiles">
+            <a class="tile" v-for="b in BLOCKS" :key="b.k" :href="b.href || '/desk.html?s=' + b.k"
+               @click="b.href || nav($event, b.k)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="b.icon"/></svg>
+              <h2>{{ t(b.label) }}</h2>
+              <p>{{ loaded ? tileLine(b.k) : "" }}</p>
+            </a>
+          </nav>
+      </desk-stats>
+    </template>
+
+    <template v-else>
+      <button class="icon-btn back" @click="arcId ? go('archive') : go('')" :title="t(arcId ? 'Назад' : 'К блокам')" :aria-label="t(arcId ? 'Назад' : 'К блокам')">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+          ><path d="M16 10H4M9 5l-5 5 5 5"/></svg></button>
+      <div class="phead" v-if="!arcId">
+        <h1>{{ t(block.label) }}</h1>
+        <button class="btn" v-if="block.add" @click="openForm()">{{ t(block.add) }}</button>
+      </div>
+
+      <!-- ---------------- календарь ---------------- -->
+      <template v-if="sec === 'calendar'">
+        <div class="cal-2">
+          <div>
+            <div class="cal-h">
+              <h2>{{ fmt(month, { month: "long", year: "numeric" }) }}</h2>
+              <button class="btn-ghost" @click="pick(new Date())">{{ t("Сегодня") }}</button>
+              <button class="icon-btn" @click="shift(-1)" :aria-label="t('Предыдущий месяц')">‹</button>
+              <button class="icon-btn" @click="shift(1)" :aria-label="t('Следующий месяц')">›</button>
+            </div>
+            <div class="cal">
+              <div class="wd" v-for="d in days.slice(0, 7)" :key="'w' + d.key">{{ fmt(d.date, { weekday: "short" }) }}</div>
+              <!-- В клетке лица, а не фамилии: загрузку дня видно сразу,
+                   а кто именно придёт, написано в открытом дне рядом. -->
+              <button v-for="d in days" :key="d.key" @click="pick(d.date)"
+                      :class="{ off: d.off, now: d.key === keyOf(new Date()) }"
+                      :aria-pressed="String(d.key === day)"
+                      :aria-label="fmt(d.date, { day: 'numeric', month: 'long' }) + ', ' + t('записей') + ': ' + d.rows.length">
+                <span>{{ d.date.getDate() }}</span>
+                <i class="load" v-if="d.rows.length"><u v-for="n in Math.min(3, Math.ceil(d.rows.length / 3))" :key="n"></u></i>
+                <span class="faces" v-if="d.rows.length">
+                  <i v-for="a in d.rows.slice(0, 3)" :key="a.id" :style="av(a.p)"></i>
+                  <em v-if="d.rows.length > 3">+{{ d.rows.length - 3 }}</em></span>
+              </button>
+            </div>
+          </div>
+          <section class="dayp">
+            <header><h2 class="datum"><b>{{ new Date(dayDate).getDate() }}</b><span>{{ fmt(dayDate, { weekday: "long" }) }}<small>{{ fmt(dayDate, { month: "long", year: "numeric" }) }}</small></span></h2>
+              <em v-if="agenda.length" :title="t('Записей')">{{ agenda.length }}</em></header>
+            <div class="tl" v-for="a in agenda" :key="a.id" :class="{ past: new Date(a.at) < Date.now(), next: a.id === nextId }">
+              <time>{{ time(a.at) }}</time>
+              <a :href="'/patients/' + a.p.id"><span class="av" :style="av(a.p)"></span>
+                <span><b>{{ a.p.display }}</b><small>{{ a.reason }}</small></span></a>
+              <button class="pdel" :class="{ armed: armed === a.id }"
+                    @click="ask(a.id, () => dropAppt(a))" :aria-label="t('Отменить запись')"
+                    :title="t('Отменить запись')">{{ armed === a.id ? t("точно?") : "✕" }}</button>
+            </div>
+            <div class="empty" v-if="!agenda.length">{{ t(full ? "Записей нет" : "Загрузка…") }}</div>
+          </section>
+        </div>
+      </template>
+
+      <!-- ---------------- архив ---------------- -->
+      <template v-else-if="sec === 'archive' && arcId">
+        <template v-if="arcP">
+          <div class="arh"><span class="av" :style="av(arcP)"></span>
+            <div><h1>{{ arcP.display }}</h1><p>{{ [arcP.card_no, arcP.phone].filter(Boolean).join(" · ") }}</p></div>
+            <a class="btn-ghost" :href="'/patients/' + arcP.id">{{ t("Карточка") }}</a></div>
+          <teeth-history :key="arcP.id" :note="arcP.note" :finds="arc.finds" :scan-at="arc.scanAt" :t="t" :by="doctor.name" :save="saveTeeth"></teeth-history>
+          <template v-for="g in arcFeed" :key="g.y">
+            <h2 class="ary">{{ g.y }}</h2>
+            <component class="arl" :is="x.href ? 'a' : 'div'" v-for="(x, i) in g.rows" :key="i" :href="x.href || null">
+              <time>{{ x.date.slice(0, 5) }}</time><span><b>{{ x.title }}</b><small v-if="x.text">{{ x.text }}</small></span><em>{{ t(x.kind) }}</em></component>
+          </template>
+        </template>
+        <div class="empty" v-else>{{ t(loaded ? "Пациент не найден" : "Загрузка…") }}</div>
+      </template>
+      <template v-else-if="sec === 'archive'">
+        <label class="srch">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16.200 16.200L20.500 20.500"/></svg>
+          <input class="field search" type="search" v-model="query" :placeholder="t('Поиск')" :aria-label="t('Поиск')"></label>
+        <div class="fchips" role="tablist" :aria-label="t('Год')">
+          <button class="fchip" role="tab" v-for="y in arcYears" :key="y.y" :aria-selected="arcYear === y.y" @click="arcYear = y.y">
+            <span>{{ y.y || t("Все") }}</span><b>{{ y.n }}</b></button></div>
+        <div class="dxs">
+          <a class="arc" v-for="r in arcRows" :key="r.p.id" :href="'/desk.html?s=archive&id=' + r.p.id" @click="nav($event, 'archive', r.p.id)">
+            <header><span class="av" :style="av(r.p)"></span><div><b>{{ r.p.display }}</b><small>{{ r.p.card_no }}</small></div></header>
+            <tooth-line :map="r.map"></tooth-line>
+            <p v-if="r.last"><time>{{ r.last.date }}</time><span>{{ r.last.n }}</span>{{ t(r.last.title) }}</p>
+            <p v-else>{{ t("Записей нет") }}</p></a>
+        </div>
+        <div class="empty" v-if="!arcRows.length">{{ t(loaded ? "По запросу никого не найдено" : "Загрузка…") }}</div>
+      </template>
+
+      <!-- ---------------- клиника ---------------- -->
+      <template v-else-if="sec === 'clinic'">
+        <div class="place">
+          <!-- Три зубных ряда вместо фотографии здания: снимка клиники у нас нет. -->
+          <div class="place-art" aria-hidden="true">
+            <svg v-for="c in [[184, 26, 320], [138, 22, 240], [98, 18, 170]]" :key="c[0]" viewBox="0 0 400 400"
+                 fill="none" stroke="currentColor"><circle cx="200" cy="200" :r="c[0]" :pathLength="c[2]" :stroke-width="c[1]"/></svg></div>
+          <p class="place-now" v-if="openNow"><i :class="{ off: !openNow.on }"></i>{{ openNow.text }}</p>
+          <h2>{{ place.name }}</h2>
+          <p>{{ [place.city, place.address].filter(Boolean).join(", ") }}
+            <template v-if="wx"> · {{ wx.temp }}°, {{ t(wx.name) }}</template></p>
+          <div class="place-b">
+            <a class="btn" v-if="place.phone" :href="'tel:' + place.phone.replace(/[^+\d]/g, '')">{{ t("Позвонить") }}</a>
+            <a class="btn-ghost" target="_blank" rel="noopener" :href="mapUrl">{{ t("На карте") }}</a>
+          </div>
+        </div>
+
+        <div class="place-n">
+          <a v-for="x in clinicNums" :key="x.k" :href="x.href" @click="x.href[1] === 'p' || nav($event, x.k)">
+            <b>{{ x.n }}</b><span>{{ t(x.label) }}</span></a>
+        </div>
+
+        <div class="place-2">
+          <section>
+            <h2 class="ag-h">{{ t("Ближайшие приёмы") }}</h2>
+            <a class="row" v-for="a in soon" :key="a.id" :href="'/patients/' + a.p.id">
+              <span class="av" :style="av(a.p)"></span>
+              <span><b>{{ a.p.display }}</b><small>{{ a.reason }}</small></span>
+              <span class="end">{{ keyOf(a.at) === keyOf(new Date()) ? t("Сегодня") : dmy(a.at).slice(0, 5) }}<br>{{ time(a.at) }}</span>
+            </a>
+            <div class="empty" v-if="!soon.length">{{ t(full ? "Записей нет" : "Загрузка…") }}</div>
+          </section>
+          <section>
+            <h2 class="ag-h">{{ t("Врач") }}</h2>
+            <a class="row" href="/profile.html">
+              <span class="av" :style="docAv"></span>
+              <span><b>{{ doctor.name }}</b><small>{{ doctor.spec }}</small></span></a>
+            <h2 class="ag-h">{{ t("Контакты") }}</h2>
+            <dl class="kv2">
+              <div v-for="x in [['Телефон', place.phone], ['Часы работы', place.hours], ['Адрес', place.address]]" :key="x[0]">
+                <dt>{{ t(x[0]) }}</dt><dd><template v-if="x[1]">{{ x[1] }}</template>
+                  <button v-else class="more-btn" type="button" @click="openForm()">{{ t("Добавить") }}</button></dd></div>
+            </dl>
+          </section>
+        </div>
+      </template>
+
+      <!-- ---------------- снимки ---------------- -->
+      <template v-else-if="sec === 'scans'">
+        <div class="fchips" role="tablist" :aria-label="t('Тип исследования')">
+          <button class="fchip" role="tab" v-for="k in scanKinds" :key="k.v"
+                  :aria-selected="kind === k.v" @click="kind = k.v">
+            <span>{{ t(k.label) }}</span><b>{{ k.n }}</b></button>
+        </div>
+        <div class="shots">
+          <!-- Пациент целиком в одном блоке: базовый снимок и под ним лента
+               остальных. Процент — доля находок, которые врач уже разобрал. -->
+          <article class="shotc" v-for="g in scanRows" :key="g.p.id">
+            <component :is="g.base.view_url ? 'a' : 'button'" class="shotc-m" :href="g.base.view_url || null" @click="openScan($event, g.base)">
+              <img v-if="!broken[g.base.id]" :src="scanSrc(g.base)" loading="lazy" @error="broken[g.base.id] = true"
+                   :alt="t(g.base.kind_label)">
+              <span class="noimg" v-else>{{ t(KINDS[g.base.kind]) }}</span>
+            </component>
+            <header><a :href="'/patients/' + g.p.id"><span class="av" :style="av(g.p)"></span><b>{{ g.p.display }}</b></a>
+              <span class="pct" v-if="g.pct !== null"><b>{{ g.pct }}%</b><small>{{ t("разобрано") }}</small></span></header>
+            <div class="pctbar" v-if="g.pct !== null"><i :style="{ width: g.pct + '%' }"></i></div>
+            <div class="strip">
+              <component :is="s.view_url ? 'a' : 'button'" v-for="s in g.all" :key="s.id" :href="s.view_url || null"
+                         @click="openScan($event, s)" :title="t(s.kind_label) + ', ' + dmy(s.taken_at || s.uploaded_at)">
+                <img v-if="!broken[s.id]" :src="scanSrc(s)" loading="lazy" @error="broken[s.id] = true" alt="">
+                <span class="noimg" v-else></span>
+                <small>{{ t(KINDS[s.kind]) }}</small><small class="d">{{ ["ready", "archived"].includes(s.status) ? dmy(s.taken_at || s.uploaded_at).slice(3) : t(STATUS[s.status] || s.status) }}</small>
+              </component>
+            </div>
+          </article>
+        </div>
+        <div class="empty" v-if="!scanRows.length">{{ t(full ? "Исследований пока нет" : "Загрузка…") }}</div>
+      </template>
+
+      <!-- ---------------- заключения ---------------- -->
+      <template v-else-if="sec === 'reports'">
+        <div class="fchips" role="tablist" :aria-label="t('Вид заключения')">
+          <button class="fchip" role="tab" v-for="k in repKinds" :key="k.v" :aria-selected="repKind === k.v" @click="repKind = k.v">
+            <span>{{ t(k.label) }}</span><b>{{ k.n }}</b></button>
+        </div>
+        <div class="reps">
+          <article class="rep" v-for="r in repRows" :key="r.p.id">
+            <!-- Бумага доступна, только когда разобраны все находки: так
+                 решает сервер. До этого слева чистый лист со счётом. -->
+            <a class="sheet wait" v-if="!r.ready" :href="viewUrl(r.p)" :aria-label="t('Продолжить проверку')"
+              ><b>{{ r.p.last.review.reviewed }}<small>/{{ r.p.last.review.total }}</small></b></a>
+            <a class="sheet" v-else-if="KINDS2[r.kind].pdf" target="_blank" :href="pdfUrl(r.p, KINDS2[r.kind].pdf)" :key="r.kind"
+               :aria-label="t(KINDS2[r.kind].title) + ', ' + r.p.display"><canvas v-pdf="pdfUrl(r.p, KINDS2[r.kind].pdf)"></canvas></a>
+            <button class="sheet mini" v-else @click="openRep(r.p, r.kind)" :aria-label="t(KINDS2[r.kind].title) + ', ' + r.p.display"
+              ><paper :d="repPaper(r.p, r.kind)" aria-hidden="true"></paper></button>
+            <div>
+              <a class="who2" :href="viewUrl(r.p)"><span class="av" :style="av(r.p)"></span><b>{{ r.p.display }}</b></a>
+              <b class="rtitle" v-if="r.ready">{{ t(KINDS2[r.kind].title) }}</b>
+              <p class="lvs2"><span v-for="l in levels(r.p.last.levels)" :key="l.k" :title="t(l.name)"><i :class="l.k"></i>{{ l.n }}</span></p>
+              <span class="stp" :class="{ ok: r.p.last.review.signed }">{{ reviewWord(r.p.last.review) }}</span>
+            </div>
+            <div class="rkinds" v-if="r.ready && r.kinds.length > 1">
+              <template v-for="k in r.kinds" :key="k">
+                <a v-if="KINDS2[k].pdf" target="_blank" :href="pdfUrl(r.p, KINDS2[k].pdf)">{{ t(KINDS2[k].label) }}</a>
+                <button v-else @click="openRep(r.p, k)">{{ t(KINDS2[k].label) }}</button>
+              </template>
+            </div>
+          </article>
+        </div>
+        <div class="empty" v-if="!repRows.length">{{ t(loaded ? "Разобранных снимков пока нет" : "Загрузка…") }}</div>
+      </template>
+
+      <!-- ---------------- диагнозы и справки ---------------- -->
+      <template v-else>
+        <label class="srch" v-if="records.length > 5 || query">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16.200 16.200L20.500 20.500"/></svg>
+          <input class="field search" type="search" v-model="query"
+               :placeholder="t('Поиск')" :aria-label="t('Поиск')"></label>
+        <div class="fchips" role="tablist" v-if="recKinds.length > 2" :aria-label="t(sec === 'dx' ? 'Группа диагнозов' : 'Вид справки')">
+          <button class="fchip" role="tab" v-for="k in recKinds" :key="k.v" :aria-selected="recKind === k.v" @click="recKind = k.v">
+            <span>{{ t(k.label) }}</span><b>{{ k.n }}</b></button>
+        </div>
+        <div class="dxs" v-if="sec === 'dx'">
+          <article class="dxc" v-for="x in found" :key="x.id">
+            <header><tooth-pic :code="icd(x.rec.name)[0]"></tooth-pic>
+              <div><em v-if="icd(x.rec.name)[0]">{{ icd(x.rec.name)[0] }}</em><b>{{ icd(x.rec.name)[1] }}</b>
+                <small v-if="x.rec.text">{{ x.rec.text }}</small></div></header>
+            <tooth-map v-if="x.rec.teeth" :marks="dxMarks(x.rec)" :aria-label="t('Зубы') + ' ' + x.rec.teeth"></tooth-map>
+            <footer><a class="who2" :href="'/patients/' + x.p.id"><span class="av" :style="av(x.p)"></span>
+              <span><b>{{ x.p.display }}</b><small>{{ x.rec.date }}</small></span></a>
+              <button class="pdel" :class="{ armed: armed === x.id }" @click="ask(x.id, () => dropRecord(x))"
+                :title="t('Удалить')" :aria-label="t('Удалить')">{{ armed === x.id ? t("точно?") : "✕" }}</button></footer>
+          </article>
+        </div>
+        <div class="reps" v-else>
+          <article class="rep" v-for="x in found" :key="x.id">
+            <button class="sheet mini" @click="openPaper(x)" :aria-label="x.rec.name + ', ' + x.p.display"
+              ><paper :d="certPaper(x)" aria-hidden="true"></paper></button>
+            <div class="cinfo"><b class="rtitle">{{ x.rec.name }}</b>
+              <a class="who2" :href="'/patients/' + x.p.id"><span class="av" :style="av(x.p)"></span>
+                <span><b>{{ x.p.display }}</b><small>{{ x.rec.date }}</small></span></a>
+              <button class="pdel" :class="{ armed: armed === x.id }" @click="ask(x.id, () => dropRecord(x))"
+                :title="t('Удалить')" :aria-label="t('Удалить')">{{ armed === x.id ? t("точно?") : "✕" }}</button></div>
+          </article>
+        </div>
+        <div class="empty" v-if="!found.length">{{ t(!loaded ? "Загрузка…" : query ? "По запросу никого не найдено"
+          : sec === "dx" ? "Диагнозов пока нет" : "Справок пока нет") }}</div>
+      </template>
+      <div class="err" role="alert" v-if="error">{{ t(error) }}</div>
+    </template>
+    <div class="err" role="alert" v-if="!sec && error">{{ t(error) }}</div>
+  </main>
+
+  <!-- ---------------- окно ---------------- -->
+  <template v-if="form">
+    <div class="shade" @click="form = null"></div>
+    <form class="drawer" role="dialog" aria-modal="true" @submit.prevent="submit">
+      <div class="dr-head">
+        <h2>{{ t(form.paper ? (form.paper.kind ? "Заключение" : "Справка") : block.add) }}</h2>
+        <button class="icon-btn" type="button" @click="form = null" :aria-label="t('Закрыть')">✕</button>
+      </div>
+      <div class="dr-body">
+        <paper v-if="form.paper" :d="sheet"></paper>
+        <template v-else>
+          <template v-if="sec === 'clinic'">
+            <label class="wide"><span>{{ t("Название") }}</span><input class="field" v-model="form.name"></label>
+            <label><span>{{ t("Город") }}</span><select class="field" v-model="form.city">
+              <option v-for="c in cities" :key="c">{{ c }}</option></select></label>
+            <label><span>{{ t("Телефон") }}</span><input class="field" type="tel" v-model="form.phone"></label>
+            <label class="wide"><span>{{ t("Адрес") }}</span><input class="field" v-model="form.address"></label>
+            <label class="wide"><span>{{ t("Часы работы") }}</span><input class="field" v-model="form.hours"
+                   placeholder="09:00–18:00"></label>
+          </template>
+          <label class="wide" v-else><span>{{ t("Пациент") }}</span>
+            <select class="field" v-model="form.pid" @change="fillDoc">
+              <option value="" disabled>{{ t("Выберите пациента") }}</option>
+              <option v-for="p in choices" :key="p.id" :value="p.id">{{ p.display }}{{ p.card_no ? " · " + p.card_no : "" }}</option>
+            </select></label>
+
+          <template v-if="sec === 'calendar'">
+            <label><span>{{ t("Дата") }}</span><input class="field" type="date" v-model="form.date"></label>
+            <label><span>{{ t("Время") }}</span><input class="field" type="time" step="300" v-model="form.time"></label>
+            <label class="wide"><span>{{ t("Повод") }}</span><input class="field" v-model="form.text" maxlength="200"></label>
+            <div class="wide sub" v-if="busy">{{ t("На это время уже записан") }}: {{ busy }}</div>
+          </template>
+
+          <template v-else-if="sec === 'dx'">
+            <!-- Список — подсказка: врач пишет и своими словами. -->
+            <label class="wide"><span>{{ t("Диагноз") }}</span><input class="field" v-model="form.name"
+                   list="icd" autocomplete="off" :placeholder="t('Код или название')"></label>
+            <datalist id="icd"><option v-for="d in ICD" :key="d" :value="d"></option></datalist>
+            <label><span>{{ t("Зубы") }}</span><input class="field" v-model="form.teeth" placeholder="36, 37"
+                   autocomplete="off"></label>
+            <label><span>{{ t("Дата") }}</span><input class="field" type="date" v-model="form.date"></label>
+            <label class="wide"><span>{{ t("Комментарий") }}</span><input class="field" v-model="form.text"></label>
+          </template>
+
+          <template v-else-if="sec === 'docs'">
+            <label><span>{{ t("Вид справки") }}</span>
+              <select class="field" v-model="form.tpl" @change="fillDoc">
+                <option v-for="d in DOCS" :key="d.k" :value="d.k">{{ docLang(d).name }}</option>
+              </select></label>
+            <label><span>{{ t("Дата") }}</span><input class="field" type="date" v-model="form.date" @change="fillDoc"></label>
+            <label class="wide"><span>{{ t("Текст") }}</span><textarea class="field" v-model="form.text"
+                   @input="form.touched = true"></textarea></label>
+          </template>
+        </template>
+      </div>
+      <div class="dr-foot">
+        <span class="err" v-if="form.error" role="alert" style="flex:1">{{ t(form.error) }}</span>
+        <button class="btn" v-if="form.paper" type="button" @click="print">{{ t("Печать") }}</button>
+        <button class="btn" v-else :disabled="saving">{{ t(saving ? "Сохраняем…" : sec === "scans" ? "Дальше" : "Сохранить") }}</button>
+      </div>
+    </form>
+  </template>
+  <div class="lightbox" v-if="zoom" role="dialog" aria-modal="true" @click="zoom = null">
+    <img :src="scanSrc(zoom)" :alt="t(zoom.kind_label)">
+    <button class="lb-close" type="button" :aria-label="t('Закрыть')">✕</button></div>
+</div>
+
+<script>
+const { createApp, reactive, computed, toRefs, watch } = Vue;
+const lang = Vue.ref(i18n.lang);
+i18n.onChange(v => { lang.value = v; });
+const t = s => (lang.value, i18n.t(s));
+window.actinaPaperLang = lang;      // бумаги переводятся вместе со страницей
+
+const BLOCKS = [
+  { k: "patients", label: "Пациенты", href: "/patients",
+    icon: "M9 11.5a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6zM2.5 20c.5-3.6 3-5.5 6.5-5.500s6 1.9 6.5 5.500M16 4.300a3.6 3.6 0 0 1 0 6.900M18 14.900c2 .7 3.2 2.4 3.5 5.1" },
+  { k: "calendar", label: "Календарь", add: "Записать на приём",
+    icon: "M4 6.500h16v14H4zM4 11h16M8.5 3.500v5M15.5 3.500v5" },
+  { k: "scans", label: "Снимки", add: "Новый снимок",
+    icon: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" },
+  { k: "reports", label: "Заключения",
+    icon: "M6 3.500h8.500L19 8v12.500H6zM14 3.500V8.500h5M9 14.500l2.2 2.200L15.5 12.5" },
+  { k: "dx", label: "Диагнозы", add: "Новый диагноз",
+    icon: "M3 12h4l2.5-7 5 14L17 12h4" },
+  { k: "docs", label: "Справки", add: "Новая справка",
+    icon: "M7 8V3.500h10V8M7 17H4V8h16v9h-3M7 14h10v6.500H7z" },
+  { k: "archive", label: "Архив пациентов",
+    icon: "M3.500 4.500h17v5h-17zM5 9.500v10.500h14V9.500M10 13.500h4" },
+  { k: "clinic", label: "Клиника", add: "Изменить",
+    icon: "M12 21s7-6.2 7-11.500a7 7 0 0 0-14 0C5 14.8 12 21 12 21zM12 7v5M9.5 9.500h5" },
+];
+
+/* Города — ради погоды: сервису уходят только эти координаты, ни клиника,
+   ни пациенты в запрос не попадают. */
+const CITIES = { "Нукус": [42.46, 59.61], "Ташкент": [41.31, 69.28], "Самарканд": [39.65, 66.96],
+  "Бухара": [39.77, 64.43], "Ургенч": [41.55, 60.63], "Хива": [41.38, 60.36], "Навои": [40.10, 65.37],
+  "Карши": [38.86, 65.79], "Термез": [37.22, 67.28], "Джизак": [40.12, 67.84], "Гулистан": [40.49, 68.78],
+  "Наманган": [41.00, 71.67], "Андижан": [40.78, 72.34], "Фергана": [40.39, 71.78] };
+const CLOUD = "M7 18a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.5 1.500A3.3 3.3 0 0 1 17 18z";
+const SKY = {
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.500v2M12 19.500v2M2.5 12h2M19.5 12h2M5.3 5.300l1.4 1.400M17.3 17.300l1.4 1.400M5.3 18.700l1.4-1.400M17.3 6.700l1.4-1.4",
+  moon: "M20 14.500A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.500z",
+  cloud: CLOUD, fog: "M4 9h16M6 13h14M4 17h12",
+  rain: "M7 14a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.5 1.500A3.3 3.3 0 0 1 17 14zM8 17.500l-1 3M12.5 17.500l-1 3M17 17.500l-1 3",
+  snow: "M12 3v18M4.2 7.500l15.6 9M19.8 7.500l-15.6 9M9.5 4.500L12 7l2.5-2.500M9.5 19.500L12 17l2.5 2.5",
+  storm: "M7 14a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.5 1.500A3.3 3.3 0 0 1 17 14zM12.5 13l-2.5 4h3.500l-2 4",
+};
+/* Код погоды WMO -> значок и слово. */
+function sky(code, day) {
+  const [k, name] = code <= 1 ? [day ? "sun" : "moon", "ясно"] : code <= 3 ? ["cloud", "облачно"]
+    : code <= 48 ? ["fog", "туман"] : code <= 67 || (code >= 80 && code <= 82) ? ["rain", "дождь"]
+    : code <= 77 || code === 85 || code === 86 ? ["snow", "снег"] : ["storm", "гроза"];
+  return { icon: SKY[k], name };
+}
+const STATUS = {
+  ready: "готово", processing: "считается", queued: "в очереди",
+  uploaded: "загружено", error: "ошибка", archived: "архив клиники",
+};
+const KINDS = { cbct: "КЛКТ", opg: "ОПТГ", periapical: "Прицельный", ios: "Скан" };
+
+/* Коды МКБ-10, которые нужны стоматологу каждый день. Диагноз выбирает
+   врач: находки снимка сюда сами не попадают и не должны. */
+const ICD = ["K00.6 Нарушения прорезывания зубов", "K01.0 Ретенированные зубы",
+  "K01.1 Импактные зубы", "K02.0 Кариес эмали", "K02.1 Кариес дентина",
+  "K02.2 Кариес цемента", "K03.0 Повышенное стирание зубов", "K04.0 Пульпит",
+  "K04.1 Некроз пульпы", "K04.4 Острый апикальный периодонтит",
+  "K04.5 Хронический апикальный периодонтит", "K04.6 Периапикальный абсцесс со свищом",
+  "K04.7 Периапикальный абсцесс без свища", "K04.8 Корневая киста",
+  "K05.0 Острый гингивит", "K05.1 Хронический гингивит", "K05.2 Острый пародонтит",
+  "K05.3 Хронический пародонтит", "K06.0 Рецессия десны",
+  "K07.2 Аномалии соотношения зубных дуг", "K07.3 Аномалии положения зубов",
+  "K07.6 Болезни височно-нижнечелюстного сустава", "K08.1 Потеря зубов",
+  "K08.3 Оставшийся корень зуба", "S02.5 Перелом зуба"];
+
+/* Заготовки справок. Это черновой текст, а не утверждённые формы: врач
+   правит его перед сохранением. {n} — пациент, {b} — рождение, {d} — дата,
+   {x} — последний диагноз. */
+const DOCS = [
+  { k: "visit",
+    ru: ["Справка о посещении", "Выдана: {n}{b}.\n\nПациент был на приёме у врача-стоматолога {d}.\n\nСправка выдана для предъявления по месту требования."],
+    uz: ["Tashrif haqida ma’lumotnoma", "Berildi: {n}{b}.\n\nBemor {d} kuni stomatolog shifokor qabulida bo‘ldi.\n\nMa’lumotnoma talab qilingan joyga taqdim etish uchun berildi."] },
+  { k: "sanation",
+    ru: ["Справка о санации полости рта", "Выдана: {n}{b}.\n\nПолость рта санирована. Дата осмотра: {d}."],
+    uz: ["Og‘iz bo‘shlig‘i sanatsiyasi haqida ma’lumotnoma", "Berildi: {n}{b}.\n\nOg‘iz bo‘shlig‘i sanatsiya qilingan. Ko‘rik sanasi: {d}."] },
+  { k: "extract",
+    ru: ["Выписка из карты", "Пациент: {n}{b}.\n\nДата приёма: {d}.\nДиагноз: {x}\nПроведено: \nРекомендации: "],
+    uz: ["Bemor kartasidan ko‘chirma", "Bemor: {n}{b}.\n\nQabul sanasi: {d}.\nTashxis: {x}\nBajarildi: \nTavsiyalar: "] },
+  { k: "referral",
+    ru: ["Направление", "Пациент: {n}{b}.\n\nНаправляется на: \nДиагноз: {x}\nЦель: "],
+    uz: ["Yo‘llanma", "Bemor: {n}{b}.\n\nYuboriladi: \nTashxis: {x}\nMaqsad: "] },
+];
+const docLang = d => { const x = d[lang.value === "uz" ? "uz" : "ru"]; return { name: x[0], text: x[1] }; };
+
+const { pad, keyOf, fromKey, dmy, time, fmt, api } = actinaKit(lang);
+
+/* Миниатюра — первая страница НАСТОЯЩЕГО заключения, а не рисунок. Рисуем
+   по одной и только те, что дошли до экрана. Нет интернета — библиотека
+   не загрузится, и останется чистый лист с подписью PDF. */
+let pdfLib = null, pdfQueue = Promise.resolve();
+async function drawPdf(el) {
+  if (!el.isConnected) return;
+  const base = "https://unpkg.com/pdfjs-dist@4.10.38/build/";
+  pdfLib ||= import(base + "pdf.min.mjs").then(m => { m.GlobalWorkerOptions.workerSrc = base + "pdf.worker.min.mjs"; return m; })
+    .catch(e => { pdfLib = null; throw e; });
+  const doc = await (await pdfLib).getDocument({ url: el._url }).promise;
+  try {
+    const page = await doc.getPage(1), v = page.getViewport({ scale: 300 / page.getViewport({ scale: 1 }).width });
+    el.width = v.width; el.height = v.height;
+    await page.render({ canvasContext: el.getContext("2d"), viewport: v }).promise;
+    el.classList.add("on");
+  } finally { doc.destroy(); }
+}
+const pdfSeen = new IntersectionObserver(list => {
+  for (const x of list) if (x.isIntersecting) {
+    pdfSeen.unobserve(x.target);
+    pdfQueue = pdfQueue.then(() => drawPdf(x.target)).catch(e => console.warn("миниатюра PDF:", e));
+  }
+}, { rootMargin: "200px" });
+
+createApp({
+  setup() {
+    const now = new Date();
+    const state = reactive({
+      sec: "", patients: [], loaded: false, full: false, error: "",
+      appts: [], studies: [], kind: "", query: "",
+      month: new Date(now.getFullYear(), now.getMonth(), 1), day: keyOf(now),
+      arcId: "", arcYear: 0, arc: { finds: [], scanAt: "", studies: [], appts: [] },
+      form: null, saving: false, armed: "", zoom: null, broken: {}, repKind: "", recKind: "", rep: {},
+    });
+    const doctor = reactive(actinaDoctor.read());
+
+    /* ---- клиника и погода ----
+       Название и город живут в профиле врача одной строкой («Клиника,
+       Город») — второй правды не заводим. Адрес, телефон и часы профиль не
+       хранит, они лежат рядом в браузере. */
+    const more = reactive(JSON.parse(localStorage.getItem("actina_clinic") || "{}"));
+    const place = computed(() => {
+      const parts = String(doctor.clinic || "").split(",").map(x => x.trim()).filter(Boolean);
+      const i = parts.findIndex(x => CITIES[x]);
+      const city = i >= 0 ? parts.splice(i, 1)[0] : "Нукус";
+      return { name: parts.join(", ") || t("Клиника"), city, address: more.address || "",
+               phone: more.phone || "", hours: more.hours || "" };
+    });
+    const mapUrl = computed(() => "https://www.google.com/maps/search/?api=1&query="
+      + encodeURIComponent([place.value.name, place.value.city, place.value.address].filter(Boolean).join(", ")));
+    const wx = Vue.ref(null);
+    /* Интернета в клинике может не быть: тогда погоды просто нет. */
+    async function weather() {
+      const city = place.value.city, key = "actina_wx:" + city;
+      try {
+        let d = JSON.parse(sessionStorage.getItem(key) || "null");
+        if (!d || Date.now() - d.at > 1800000) {
+          const [la, lo] = CITIES[city];
+          const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}`
+            + "&current=temperature_2m,weather_code,is_day", { referrerPolicy: "no-referrer" });
+          const c = (await r.json()).current;
+          d = { at: Date.now(), temp: c.temperature_2m, code: c.weather_code, day: c.is_day };
+          sessionStorage.setItem(key, JSON.stringify(d));
+        }
+        if (city !== place.value.city) return;
+        const n = Math.round(d.temp);
+        wx.value = { ...sky(d.code, d.day), temp: (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n) };
+      } catch (e) { wx.value = null; }
+    }
+    watch(() => place.value.city, weather, { immediate: true });
+    setInterval(() => { if (!document.hidden) weather(); }, 1800000);
+
+    /* ---- адрес отражает экран: ссылку на раздел можно переслать ---- */
+    function route() {
+      const s = new URLSearchParams(location.search).get("s") || "";
+      state.sec = BLOCKS.some(b => b.k === s && !b.href) ? s : "";
+      state.arcId = state.sec === "archive" ? new URLSearchParams(location.search).get("id") || "" : "";
+      state.form = null; state.error = ""; if (!state.arcId) state.query = ""; state.recKind = "";
+    }
+    function go(s, id) {
+      history.pushState(null, "", "/desk.html" + (s ? "?s=" + s : "") + (id ? "&id=" + id : ""));
+      route(); scrollTo(0, 0);
+    }
+    // Клик с Cmd или средней кнопкой открывает новую вкладку сам.
+    function nav(e, s, id) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault(); go(s, id);
+    }
+    addEventListener("popstate", route);
+    const block = computed(() => BLOCKS.find(b => b.k === state.sec) || {});
+
+    /* ---- данные ---- */
+    async function loadList() {
+      state.patients = (await api("/api/patients?limit=1000")).patients;
+      state.loaded = true;
+    }
+    /* Общего списка записей и снимков у сервера нет, только по пациенту.
+       Поэтому обходим карточки по шесть разом и только там, где это нужно:
+       календарь, снимки и графики рабочего стола. */
+    let filling = null;
+    function fill() {
+      return filling ||= (async () => {
+        const queue = [...state.patients], appts = [], studies = [];
+        await Promise.all(Array.from({ length: 6 }, async () => {
+          for (let p; (p = queue.shift());) {
+            const [a, s] = await Promise.all([
+              api(`/api/patients/${p.id}/appointments`),
+              p.studies_count ? api(`/api/patients/${p.id}`) : { studies: [] }]);
+            for (const x of a.appointments) appts.push({ ...x, p });
+            for (const x of s.studies) studies.push({ ...x, p });
+          }
+        }));
+        state.appts = appts; state.studies = studies; state.full = true;
+      })().catch(e => { filling = null; throw e; });
+    }
+    const fail = e => { console.warn("рабочий стол:", e); state.error = "Данные не загрузились"; };
+    watch(() => [state.sec, state.loaded], () => {
+      if (state.loaded && ["", "calendar", "scans", "clinic"].includes(state.sec)) fill().catch(fail);
+    });
+
+    const at = x => new Date(x.at).getTime();
+    /* Пока полный список не пришёл, показываем ближайшие записи из списка
+       пациентов: календарь не должен открываться пустым. */
+    const appts = computed(() => (state.full ? state.appts : state.patients
+      .filter(p => p.appt).map(p => ({ ...p.appt, p }))).slice().sort((a, b) => at(a) - at(b)));
+    const byDay = computed(() => {
+      const m = {};
+      for (const a of appts.value) (m[keyOf(a.at)] ||= []).push(a);
+      return m;
+    });
+
+    /* ---- блоки ---- */
+    const records = kind => state.patients.flatMap(p =>
+      actinaNote.split(p.note)[kind].map((rec, i) => ({ p, rec, id: [kind, p.id, i].join("-") })));
+    const live = computed(() => state.patients.filter(p => !p.archived));
+    const reports = computed(() => state.patients
+      .filter(p => p.last && p.last.review && p.last.review.total)
+      .sort((a, b) => !!a.last.review.signed - !!b.last.review.signed));
+    function tileLine(k) {
+      if (k === "clinic") return `${place.value.name}, ${place.value.city}`;
+      if (k === "patients") return live.value.length || "";
+      if (k === "calendar") {
+        const next = appts.value.find(a => at(a) >= Date.now());
+        if (!next) return t("Записей нет");
+        const d = keyOf(next.at) === keyOf(new Date()) ? "" : dmy(next.at).slice(0, 5) + " ";
+        return `${d}${time(next.at)} ${next.p.last_name}`;
+      }
+      if (k === "archive") return arcAll.value.length || "";
+      if (k === "scans") return state.patients.reduce((n, p) => n + (p.studies_count || 0), 0) || "";
+      if (k === "reports") {
+        const n = reports.value.filter(p => !p.last.review.signed).length;
+        return n ? `${t("Ждут подписи")}: ${n}` : "";
+      }
+      return records(k).length || "";
+    }
+
+    /* ---- архив: все пациенты, их зубы и события по датам ---- */
+    const arcAll = computed(() => state.patients.filter(p => !/^DEMO/.test(p.card_no || "")).map(p => {
+      const ev = actinaTeeth.events(p.note, [], ""), l = ev[ev.length - 1];
+      return { p, ev, years: new Set(ev.map(e => Math.floor(e.d / 1e4))), map: actinaTeeth.stateAt(ev, Infinity), last: l && { ...l, date: actinaTeeth.show(l.d) } };
+    }).sort((a, b) => (b.last ? b.last.d : 0) - (a.last ? a.last.d : 0)));
+    const arcYears = computed(() => [{ y: 0, n: arcAll.value.length },
+      ...[...new Set(arcAll.value.flatMap(r => [...r.years]))].sort((a, b) => b - a).map(y => ({ y, n: arcAll.value.filter(r => r.years.has(y)).length }))]);
+    /* Выбран год — карта и последняя запись на конец этого года. */
+    const arcRows = computed(() => {
+      const q = state.query.trim().toLowerCase(), y = state.arcYear, end = y * 1e4 + 1231;
+      return arcAll.value.filter(r => (!y || r.years.has(y)) && (!q || [r.p.display, r.p.card_no, r.p.phone].join(" ").toLowerCase().includes(q))).map(r => {
+        if (!y) return r;
+        const l = r.ev.filter(e => e.d <= end).pop();
+        return { ...r, map: actinaTeeth.stateAt(r.ev, end), last: { ...l, date: actinaTeeth.show(l.d) } };
+      });
+    });
+    const arcP = computed(() => state.patients.find(p => String(p.id) === state.arcId));
+    async function loadArc(p) {
+      state.arc = { finds: [], scanAt: "", studies: [], appts: [] };
+      const [d, a] = await Promise.all([api(`/api/patients/${p.id}`), api(`/api/patients/${p.id}/appointments`)]);
+      const scan = d.studies.find(x => x.kind === "cbct" && x.status === "ready" && x.legacy_case);
+      const f = scan && await api(`/api/cbct/findings/${encodeURIComponent(scan.legacy_case)}`).catch(e => { console.warn("находки архива:", e); });
+      if (state.arcId !== String(p.id)) return;
+      state.arc = { studies: d.studies, appts: a.appointments, finds: f && f.findings || [], scanAt: scan ? scan.taken_at || scan.uploaded_at : "" };
+    }
+    watch(() => arcP.value && arcP.value.id, id => { if (id) loadArc(arcP.value).catch(e => fail(e)); }, { immediate: true });
+    const saveTeeth = async fn => { putBack(await actinaNote.update(arcP.value.id, fn)); };
+    const arcFeed = computed(() => {
+      if (!arcP.value) return [];
+      const n = actinaNote.split(arcP.value.note), out = [], num = s => +s.split(".").reverse().join("");
+      for (const x of state.arc.studies) out.push({ date: dmy(x.taken_at || x.uploaded_at), kind: "Снимок", title: t(x.kind_label), text: x.status === "archived" ? t(STATUS.archived) : "", href: x.view_url });
+      for (const x of state.arc.appts) if (at(x) < Date.now()) out.push({ date: dmy(x.at), kind: "Приём", title: x.reason, text: time(x.at) });
+      for (const x of n.dx) out.push({ date: x.date, kind: "Диагноз", title: icd(x.name)[1], text: [icd(x.name)[0], x.teeth, x.text].filter(Boolean).join(" · ") });
+      for (const x of n.docs) out.push({ date: x.date, kind: "Справка", title: x.name, text: "" });
+      const by = {};
+      for (const x of out.filter(x => /^\d\d\.\d\d\.\d{4}$/.test(x.date)).sort((a, b) => num(b.date) - num(a.date))) (by[x.date.slice(6)] ||= []).push(x);
+      return Object.keys(by).sort((a, b) => b - a).map(y => ({ y, rows: by[y] }));
+    });
+
+    /* ---- кабинет клиники ---- */
+    const openNow = computed(() => {
+      const m = /(\d{1,2}):(\d\d)\D+(\d{1,2}):(\d\d)/.exec(place.value.hours);
+      if (!m) return null;
+      const n = new Date(), x = n.getHours() * 60 + n.getMinutes(), a = m[1] * 60 + +m[2], b = m[3] * 60 + +m[4];
+      const on = x >= a && x < b;
+      return { on, text: on ? `${t("Открыто до")} ${m[3]}:${m[4]}` : `${t("Закрыто, откроется в")} ${m[1]}:${m[2]}` };
+    });
+    const soon = computed(() => appts.value.filter(a => at(a) >= Date.now()).slice(0, 5));
+    const clinicNums = computed(() => [
+      { k: "calendar", label: "Приёмов сегодня", n: (byDay.value[keyOf(new Date())] || []).length, href: "/desk.html?s=calendar" },
+      { k: "patients", label: "Пациенты", n: live.value.length, href: "/patients" },
+      { k: "scans", label: "Снимки", n: tileLine("scans") || 0, href: "/desk.html?s=scans" },
+      { k: "reports", label: "Ждут подписи", n: reports.value.filter(p => !p.last.review.signed).length, href: "/desk.html?s=reports" },
+    ]);
+    const docAv = computed(() => actinaAvatar.style("", null, actinaAvatar.doctor(doctor)));
+
+    /* ---- календарь ---- */
+    const days = computed(() => {
+      const m = state.month, first = new Date(m), out = [];
+      first.setDate(1 - (m.getDay() + 6) % 7);               // неделя с понедельника
+      const last = new Date(m.getFullYear(), m.getMonth() + 1, 0);
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(first.getFullYear(), first.getMonth(), first.getDate() + i);
+        if (i % 7 === 0 && d > last) break;
+        const key = keyOf(d);
+        out.push({ key, date: d, off: d.getMonth() !== m.getMonth(), rows: byDay.value[key] || [] });
+      }
+      return out;
+    });
+    const nextId = computed(() => (appts.value.find(a => at(a) >= Date.now()) || {}).id);
+    const agenda = computed(() => byDay.value[state.day] || []);
+    const dayDate = computed(() => fromKey(state.day));
+    function pick(d) { state.day = keyOf(d); state.month = new Date(d.getFullYear(), d.getMonth(), 1); }
+    function shift(n) { state.month = new Date(state.month.getFullYear(), state.month.getMonth() + n, 1); }
+    async function dropAppt(a) {
+      await api(`/api/appointments/${a.id}`, { method: "DELETE" });
+      state.appts = state.appts.filter(x => x.id !== a.id);
+      await loadList();
+    }
+
+    /* ---- снимки ---- */
+    const scanKinds = computed(() => [{ v: "", label: "Все", n: state.studies.length },
+      ...Object.keys(KINDS).map(v => ({ v, label: KINDS[v], n: state.studies.filter(s => s.kind === v).length }))]
+      .filter(k => !k.v || k.n));
+    const shot = s => new Date(s.taken_at || s.uploaded_at).getTime();
+    const scanRows = computed(() => {
+      const m = new Map();
+      for (const s of state.studies) m.has(s.p.id) ? m.get(s.p.id).push(s) : m.set(s.p.id, [s]);
+      return [...m.values()].map(list => {
+        const all = list.sort((a, b) => shot(b) - shot(a)), fit = all.filter(s => !state.kind || s.kind === state.kind);
+        const r = all[0].p.last && all[0].p.last.review;
+        return { p: all[0].p, all, base: fit.find(s => s.view_url) || fit[0],
+                 pct: r && r.total ? Math.round(100 * r.reviewed / r.total) : null };
+      }).filter(g => g.base).sort((a, b) => shot(b.base) - shot(a.base));
+    });
+    const scanSrc = s => `/api/studies/${s.id}/image`;
+    // Разбор есть не у каждого снимка: архивный просто открываем крупно.
+    function openScan(e, s) { if (!s.view_url && !state.broken[s.id]) state.zoom = s; }
+
+    /* ---- заключения ---- */
+    function levels(l) {
+      return [{ k: "k", n: l.alert, name: "Критичная" }, { k: "v", n: l.warning, name: "Важная" },
+              { k: "n", n: l.info, name: "Незначительная" }].filter(x => x.n);
+    }
+    function reviewWord(r) {
+      return r.signed ? t("подписано") : r.reviewed >= r.total ? t("всё разобрано")
+        : r.reviewed ? `${t("разобрано")} ${r.reviewed} ${t("из")} ${r.total}` : t("не разобрано");
+    }
+    // `sp` — модель, которой считает конвейер; без неё вьюер считает заново.
+    const viewUrl = p => `/cbct/${encodeURIComponent(p.last.case_id)}/sp`;
+
+    const pdfUrl = (p, kind) => `/api/cbct/report/${encodeURIComponent(p.last.case_id)}?kind=${kind}&inline=1`;
+
+    /* Листы по специальностям собираем из тех же находок, что в разборе;
+       отклонённое врачом не берём. */
+    const KINDS2 = actinaPaper.KINDS;
+    async function fillReports() {
+      const queue = reports.value.filter(p => repReady(p) && !state.rep[p.id]);
+      await Promise.all(Array.from({ length: 6 }, async () => {
+        for (let p; (p = queue.shift());) {
+          const [f, pl] = await Promise.all([api(`/api/cbct/findings/${encodeURIComponent(p.last.case_id)}`),
+            api(`/api/patients/${p.id}/plan`).catch(() => ({}))]).catch(e => (console.warn(e), []));
+          if (f) state.rep[p.id] = { finds: f.findings.filter(x => x.review !== "rejected"),
+            gone: (f.teeth_missing || []).map(Number), stages: (pl.stages || []).filter(s => (s.procedures || []).length) };
+        }
+      }));
+    }
+    const repReady = p => p.last.review.reviewed >= p.last.review.total;
+    const kindsOf = p => {
+      const r = state.rep[p.id];
+      return Object.keys(KINDS2).filter(k => KINDS2[k].pdf || r && (k === "plan" ? r.stages.length : r.finds.some(f => f.route === k)));
+    };
+    const repAll = computed(() => reports.value.map(p => {
+      const ready = repReady(p), kinds = ready ? kindsOf(p) : [], dx = actinaNote.split(p.note).dx;
+      const lead = actinaPaper.leadOf(dx.length ? { name: icd(dx[dx.length - 1].name)[0] } : null);
+      return { p, ready, kinds, kind: kinds.includes(lead) ? lead : "full" };
+    }));
+    const repKinds = computed(() => [{ v: "", label: "Все", n: repAll.value.length },
+      ...Object.keys(KINDS2).map(v => ({ v, label: KINDS2[v].label, n: repAll.value.filter(r => r.kinds.includes(v)).length }))]
+      .filter(k => !k.v || k.n));
+    const repRows = computed(() => !state.repKind ? repAll.value
+      : repAll.value.filter(r => r.kinds.includes(state.repKind)).map(r => ({ ...r, kind: state.repKind })));
+    function base(p) {
+      const x = actinaNote.split(p.note).extra;
+      return { clinic: place.value, doctor, card: p.card_no || "—", who: [["Пациент", p.display],
+        x["Дата рождения"] ? ["Дата рождения", x["Дата рождения"], 1] : ["Год рождения", p.birth_year, 1],
+        ["Пол", p.sex === "Ж" ? t("женский") : p.sex === "М" ? t("мужской") : "", 1]].filter(f => f[1]), extra: x };
+    }
+    function repPaper(p, kind) {
+      const r = state.rep[p.id] || { finds: [], gone: [], stages: [] };
+      return { ...base(p), type: kind === "plan" ? "plan" : "spec", title: t(KINDS2[kind].title), sub: t("по данным КЛКТ"),
+        date: dmy(new Date()), no: `${p.card_no || "—"}/${Object.keys(KINDS2).indexOf(kind) + 1}`, to: "",
+        finds: r.finds.filter(f => f.route === kind), gone: r.gone, stages: r.stages };
+    }
+    function openRep(p, kind) { state.form = { paper: { p, kind }, error: "" }; }
+
+    /* ---- диагнозы и справки ---- */
+    const icd = s => { const m = /^([A-ZА-Я]\d\d(?:\.\d+)?)\s+(.+)$/.exec(s); return m ? [m[1], m[2]] : ["", s]; };
+    const docKind = name => (DOCS.find(d => d.ru[0] === name || d.uz[0] === name) || {}).k || "";
+    /* Чего требует вид справки, но у нас в данных нет, — пустой строкой для
+       ручки: придумывать за врача время приёма нельзя. */
+    const MUST = { visit: ["Время приёма"], sanation: ["Следующий осмотр"], extract: ["Проведено", "Рекомендации"], referral: ["Направляется на", "Цель"] };
+    const UZ_KEY = { "Tashxis": "Диагноз", "Bajarildi": "Проведено", "Tavsiyalar": "Рекомендации", "Yuboriladi": "Направляется на", "Maqsad": "Цель" };
+    /* Бумага из записи: «Диагноз: …» становится строкой бланка, остальное —
+       текстом. Первую строку с именем убираем, только если врач её не
+       менял: имя и дата рождения уже стоят в бланке выше. */
+    function certPaper({ p, rec }) {
+      const n = actinaNote.split(p.note), kind = docKind(rec.name), b = base(p), ru = /[а-яё]/i.test(rec.text);
+      const same = n.docs.filter(d => d.date === rec.date), i = same.findIndex(d => d.name === rec.name && d.text === rec.text);
+      const lines = String(rec.text || "").split("\n").map(l => l.trim()).filter(Boolean);
+      const head = /^(Выдана|Пациент|Berildi|Bemor): (.*)$/.exec(lines[0] || "");
+      if (head && head[2].startsWith(p.display) && /^[\s,.\d]*$/.test(head[2].slice(p.display.length))) lines.shift();
+      const has = new Set(), dx = [];
+      const body = lines.map((l, j) => {
+        const m = /^([^:.]{2,30}):\s*(.*)$/.exec(l);
+        if (!m) return { v: j === 0 && ru && l.startsWith("Пациент ") && ["visit", "sanation"].includes(kind)
+          ? "Настоящая справка выдана в том, что п" + l.slice(1) : l };
+        const k = UZ_KEY[m[1]] || m[1];
+        has.add(k);
+        if (k === "Диагноз" && m[2]) {
+          const teeth = actinaPaper.teethOf(m[2].replace(/^\S+/, "")).join(", "), c = icd(m[2].replace(/(,\s*\d\d)+\.?$/, ""));
+          dx.push({ code: c[0], name: c[1], teeth });
+          return { dx: [dx[dx.length - 1]] };
+        }
+        return { k: m[1], v: m[2].replace(/(\d)\.$/, "$1") };
+      });
+      for (const k of MUST[kind] || []) if (!has.has(k)) body.push({ k: t(k), v: "" });
+      if (kind !== "referral") body.push({ k: t("Основание"), v: `${t("медицинская карта №")} ${p.card_no || "—"}` });
+      if (b.extra["Адрес"]) b.who.push(["Адрес", b.extra["Адрес"]]);
+      b.who.push(["Документ, удостоверяющий личность", ""]);
+      return { ...b, type: "cert", title: rec.name, date: rec.date, to: t(kind === "referral" ? "В медицинскую организацию" : "По месту требования"),
+        no: `${p.card_no || "—"}/${rec.date.slice(0, 5).replace(".", "")}${i > 0 ? "-" + (i + 1) : ""}`, body, dx };
+    }
+    const sheet = computed(() => {
+      const x = state.form && state.form.paper;
+      return !x ? null : x.kind ? repPaper(x.p, x.kind) : certPaper(x);
+    });
+    const dxMarks = rec => Object.fromEntries(actinaPaper.teethOf(rec.teeth).map(n => [n, "x"]));
+    const groupOf = x => state.sec === "docs" ? x.rec.name
+      : (actinaPaper.GROUPS.find(g => g[1].includes(actinaPaper.family(icd(x.rec.name)[0]))) || [])[0];
+    const recKinds = computed(() => {
+      const m = new Map();
+      for (const x of recs.value) m.set(groupOf(x), (m.get(groupOf(x)) || 0) + 1);
+      return [{ v: "", label: "Все", n: recs.value.length }, ...[...m].sort((a, b) => b[1] - a[1]).map(([v, n]) => ({ v, label: v, n }))];
+    });
+    const dayNum = s => String(s || "").split(".").reverse().join("");
+    const recs = computed(() => ["dx", "docs"].includes(state.sec)
+      ? records(state.sec).sort((a, b) => dayNum(b.rec.date).localeCompare(dayNum(a.rec.date))) : []);
+    const found = computed(() => {
+      const q = state.query.trim().toLowerCase();
+      const all = recs.value.filter(x => !state.recKind || groupOf(x) === state.recKind);
+      return q ? all.filter(x => [x.p.display, x.rec.name, x.rec.teeth].join(" ")
+        .toLowerCase().includes(q)) : all;
+    });
+    function putBack(p) {
+      const i = state.patients.findIndex(x => x.id === p.id);
+      if (i >= 0) state.patients[i].note = p.note;
+    }
+    async function dropRecord(x) { putBack(await actinaNote.remove(x.p.id, state.sec, { ...x.rec })); }
+
+    /* Удаление спрашивает в самой кнопке: окно confirm() блокирует страницу. */
+    let armTimer = null;
+    function ask(id, run) {
+      clearTimeout(armTimer);
+      if (state.armed !== id) {
+        state.armed = id; state.error = "";
+        armTimer = setTimeout(() => { state.armed = ""; }, 3000);
+        return;
+      }
+      state.armed = "";
+      run().catch(e => { console.warn(e); state.error = "Не удалилось"; });
+    }
+
+    /* ---- окно ---- */
+    const choices = computed(() => live.value.slice()
+      .sort((a, b) => a.display.localeCompare(b.display, "ru")));
+    const chosen = () => state.patients.find(p => p.id === state.form.pid);
+    function openForm(pid) {
+      state.form = { pid: pid || "", date: state.sec === "calendar" ? state.day : keyOf(new Date()),
+        time: "", name: "", teeth: "", text: "", tpl: "visit", touched: false, error: "", paper: null };
+      if (state.sec === "clinic") Object.assign(state.form, place.value);
+      if (state.sec === "docs") fillDoc();
+    }
+    /* Текст подставляется, пока врач его не правил: смена пациента или даты
+       не должна стирать написанное руками. */
+    function fillDoc() {
+      const f = state.form;
+      if (state.sec !== "docs" || !f.date || f.touched) return;
+      const p = chosen(), n = p && actinaNote.split(p.note);
+      const born = p && (n.extra["Дата рождения"] || p.birth_year);
+      const dx = n && n.dx[n.dx.length - 1];
+      f.text = docLang(DOCS.find(d => d.k === f.tpl)).text
+        .replace("{n}", () => p ? p.display : "")
+        .replace("{b}", () => born ? ", " + born : "")
+        .replace("{d}", () => dmy(fromKey(f.date)))
+        .replace("{x}", () => dx ? dx.name + (dx.teeth ? ", " + dx.teeth : "") : "");
+    }
+    const busy = computed(() => {
+      const f = state.form;
+      if (!f || !f.date || !f.time) return "";
+      return (byDay.value[f.date] || []).filter(a => time(a.at) === f.time)
+        .map(a => a.p.display).join(", ");
+    });
+    function openPaper(x) { state.form = { paper: x, error: "" }; }
+
+    async function submit() {
+      const f = state.form, sec = state.sec;
+      if (state.saving || f.paper) return;
+      if (sec === "clinic") {
+        if (!f.name.trim()) { f.error = "Укажите название"; return; }
+        doctor.clinic = `${f.name.trim()}, ${f.city}`;
+        for (const k of ["address", "phone", "hours"]) more[k] = f[k].trim();
+        actinaDoctor.save({ ...doctor });
+        localStorage.setItem("actina_clinic", JSON.stringify(more));
+        state.form = null;
+        return;
+      }
+      f.error = !f.pid ? "Выберите пациента"
+        : sec === "scans" ? ""
+        : !f.date ? "Укажите дату"
+        : sec === "calendar" && !f.time ? "Укажите время"
+        : sec === "dx" && !f.name.trim() ? "Укажите диагноз"
+        : sec === "docs" && !f.text.trim() ? "Справка пустая" : "";
+      if (f.error) return;
+      // Снимок грузит карточка пациента: второй загрузки не заводим.
+      if (sec === "scans") { location.href = `/patients/${f.pid}?upload=1`; return; }
+      state.saving = true;
+      try {
+        if (sec === "calendar") {
+          const p = chosen(), d = new Date(`${f.date}T${f.time}`);
+          const off = -d.getTimezoneOffset(), z = Math.abs(off);
+          const r = await api(`/api/patients/${f.pid}/appointments`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reason: f.text, at: `${f.date}T${f.time}:00`
+              + (off < 0 ? "-" : "+") + pad(Math.floor(z / 60)) + ":" + pad(z % 60) }) });
+          state.appts.push({ ...r.appointment, p });
+          pick(d);
+          state.form = null;
+          loadList().catch(fail);
+        } else {
+          const date = dmy(fromKey(f.date));
+          const rec = sec === "dx"
+            ? { date, name: f.name.trim(), teeth: f.teeth.trim(), text: f.text.trim() }
+            : { date, name: docLang(DOCS.find(d => d.k === f.tpl)).name, text: f.text.trim() };
+          const p = await actinaNote.update(f.pid, n => { n[sec].push(rec); });
+          putBack(p);
+          // Справку выписывают, чтобы отдать: сразу показываем бумагу.
+          state.form = sec === "docs" ? { paper: { p, rec }, error: "" } : null;
+        }
+      } catch (e) { console.warn(e); f.error = "Не сохранилось"; }
+      finally { state.saving = false; }
+    }
+
+    addEventListener("keydown", e => { if (e.key === "Escape") { state.form = null; state.zoom = null; } });
+
+    route();
+    watch(() => state.sec, s => actinaBackdrop.show(!s), { immediate: true });
+    watch(() => state.sec === "reports" && state.loaded, on => { if (on) fillReports(); }, { immediate: true });
+    loadList().then(() => {
+      // Из карточки пациента: `?s=dx&new=<id>` — сразу окно с этим человеком.
+      const pid = new URLSearchParams(location.search).get("new");
+      if (pid && block.value.add && state.patients.some(p => p.id === pid)) openForm(pid);
+    }).catch(fail);
+
+    return {
+      ...toRefs(state), t, lang, KINDS, BLOCKS, STATUS, ICD, DOCS, docLang, block, go, nav, tileLine,
+      fmt, time, dmy, keyOf, days, agenda, dayDate, pick, shift, dropAppt,
+      scanKinds, scanRows, scanSrc, openScan, nextId, pdfUrl, icd, sheet, KINDS2, repKinds, repRows, repPaper, openRep, certPaper, dxMarks, recKinds, reports, levels, reviewWord, viewUrl,
+      arcP, arcRows, arcYears, arcFeed, saveTeeth,
+      records: recs, found, dropRecord, ask, choices, openForm, fillDoc, busy, openPaper, submit,
+      doctor, place, openNow, soon, clinicNums, docAv, mapUrl, wx, cities: Object.keys(CITIES), print: () => window.print(), toggleTheme: () => actinaTheme.toggle(),
+      av: p => actinaAvatar.style(String(p.id), p),
+    };
+  },
+}).directive("pdf", { mounted: (el, b) => { el._url = b.value; pdfSeen.observe(el); },
+                     unmounted: el => pdfSeen.unobserve(el) })
+  .component("desk-stats", actinaStats).component("paper", actinaPaper.Paper)
+  .component("tooth-map", actinaPaper.ToothMap).component("tooth-pic", actinaPaper.ToothPic)
+  .component("teeth-history", actinaTeeth.History).component("tooth-line", actinaTeeth.Line).mount("#app");
+</script>
+<script>
+/* После Vue: до него элемента в шапке ещё нет. */
+actinaDoctor.mountWho("who");
+</script>
+</html>

@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Actina — главврач</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Тема — до стилей: иначе тёмная мигает белым экраном. -->
+<script src="/theme.js"></script>
+<script src="/buddy.js" defer></script>
+<link rel="stylesheet" href="/app.css">
+<script src="/auth.js"></script>
+<script src="/doctor.js"></script>
+<!-- Врача сюда не пускаем, но это экран, а не защита данных: см. auth.js. -->
+<script>actinaAuth.guard("chief");</script>
+<link rel="stylesheet" href="/patients.css">
+<link rel="stylesheet" href="/desk.css">
+<link rel="stylesheet" href="/stats.css">
+<link rel="stylesheet" href="/chief.css">
+<link rel="stylesheet" href="/teeth.css">
+
+<script src="/vue.global.prod.js"></script>
+<script src="/i18n-uz.js"></script>
+<script src="/i18n.js"></script>
+<script src="/avatar.js"></script>
+<script src="/kit.js"></script>
+<script src="/patient-note.js"></script>
+<script src="/papers.js"></script>
+<script src="/teeth.js"></script>
+<script src="/stats.js"></script>
+<script src="/staff.js"></script>
+<script src="/chief.js"></script>
+
+<div id="app">
+  <header class="hdr">
+    <a class="wm" href="/" title="На главную"><i></i>Actina</a>
+    <button class="home-link" type="button" style="border:0" @click="out" :title="t('Выйти')" :aria-label="t('Выйти')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+        ><path d="M13 4H5v16h8M10 12h10M16.500 8.500L20 12l-3.500 3.500"/></svg><span>{{ t("Выйти") }}</span></button>
+    <div class="hdr-right">
+      <div id="lang-switch"></div>
+      <button class="icon-btn" type="button" @click="toggleTheme" title="Сменить тему" aria-label="Сменить тему">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+          <circle cx="9" cy="9" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M9 1.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/></svg>
+      </button>
+      <a class="home-link" href="/desk.html" :title="t('Рабочий стол')" :aria-label="t('Рабочий стол')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>{{ t("Рабочий стол") }}</span></a>
+    </div>
+  </header>
+
+  <main class="page chief">
+    <div class="ctop">
+      <h1>{{ t("Главврач") }}</h1>
+      <nav class="ctabs" :aria-label="t('Разделы')">
+        <button v-for="x in TABS" :key="x[0]" type="button" :aria-pressed="tab === x[0]" @click="go(x[0])">{{ t(x[1]) }}</button>
+      </nav>
+    </div>
+    <p class="err" v-if="error">{{ t(error) }}</p>
+    <div class="empty" v-else-if="!full">{{ t("Загрузка…") }}</div>
+
+    <!-- ---------------- обзор ---------------- -->
+    <template v-else-if="!tab">
+      <div class="cfil">
+        <div class="st-seg" role="group"><button v-for="s in SPANS" :key="s[0]" type="button" :aria-pressed="span === s[0]"
+          @click="span = s[0]">{{ t(s[1]) }}</button></div>
+        <button class="btn ghost pdf" type="button" @click="pdf"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v9M6 8.500l4 4 4-4M4 16.500h12"/></svg>PDF</button></div>
+      <div class="st-kpi">
+        <a v-for="(x, i) in kpi" :key="x.k" :style="{ '--i': i }" :href="x.href" @click="x.tab !== undefined && nav($event, x.tab, x.f)">
+          <b><num :v="x.v" :on="true"></num><i v-if="x.d">{{ x.d > 0 ? "+" : "−" }}{{ Math.abs(x.d) }}</i></b>
+          <span>{{ t(x.k) }}</span></a></div>
+
+      <div class="cgrid two">
+        <stock class="in" :appts="appts" :span="span" :phone="phone" :t="t" :fmt="fmt"></stock>
+        <article class="st in"><h3>{{ t("Требует внимания") }}</h3>
+          <div class="need"><button v-for="x in need" :key="x.f" type="button" @click="open('patients', x.f)">
+            <b>{{ x.n }}</b><span>{{ t(x.label) }}</span>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4l6 6-6 6"/></svg></button></div></article>
+      </div>
+      <h2 class="ch2">{{ t("Врачи") }}</h2>
+      <div class="ticks strip">
+        <button class="tick" type="button" v-for="d in docs" :key="d.id" @click="open('doctors', '', d.id)">
+          <span class="tk-h"><span class="av" :style="face(d)"></span><span><b>{{ d.name }}</b><small>{{ t(d.label) }}</small></span></span>
+          <spark :pts="d.past"></spark>
+          <span class="tk-n"><b>{{ d.n }}</b><small>{{ t("приёмов") }}</small>
+            <em v-if="d.pct !== null" :class="{ up: d.diff > 0, down: d.diff < 0 }">{{ d.diff > 0 ? "▲" : d.diff < 0 ? "▼" : "" }} {{ d.pct }}%</em></span>
+        </button></div>
+      <h2 class="ch2">{{ t("Клиника") }}</h2>
+      <div class="ticks charts">
+        <article class="st in"><h3>{{ t("Приёмы по дням") }}</h3><cols :rows="byDay" :dense="byDay.length > 12" :nums="byDay.length <= 12"></cols></article>
+        <article class="st in"><h3>{{ t("Причины визита") }}</h3><bars :rows="reasons" :top="5" :t="t"></bars></article>
+        <article class="st in"><h3>{{ t("Загрузка по часам") }}</h3><heat :rows="heat" :heads="HOURS"></heat></article>
+        <article class="st in"><h3>{{ t("Находки по важности") }}</h3><ring :rows="levels" :t="t"></ring></article>
+        <article class="st in"><h3>{{ t("Возраст") }}</h3><cols :rows="ages" nums></cols></article>
+        <article class="st in"><h3>{{ t("Диагнозы по группам") }}</h3><bars :rows="dxGroups" :top="5" :t="t"></bars></article>
+        <article class="st in"><h3>{{ t("Снимки") }}</h3><ring :rows="scanKinds" :t="t"></ring></article>
+        <article class="st in"><h3>{{ t("Заключения") }}</h3><ring :rows="signed" :t="t"></ring></article>
+      </div>
+    </template>
+
+    <!-- ---------------- врачи ---------------- -->
+    <template v-else-if="tab === 'doctors' && one">
+      <div class="who">
+        <button class="icon-btn" type="button" @click="open('doctors')" :aria-label="t('Назад')"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4M9 5l-5 5 5 5"/></svg></button>
+        <span class="av" :style="face(one)"></span>
+        <div><h2>{{ one.name }}</h2><p>{{ one.full || t(one.label) }}</p></div>
+        <div class="who-b"><button class="btn ghost" type="button" @click="edit(one)">{{ t("Изменить") }}</button><button class="btn ghost pdf" type="button" @click="pdf"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v9M6 8.500l4 4 4-4M4 16.500h12"/></svg>PDF</button></div></div>
+      <div class="cfil"><div class="st-seg" role="group"><button v-for="s in SPANS" :key="s[0]" type="button" :aria-pressed="span === s[0]"
+          @click="span = s[0]">{{ t(s[1]) }}</button></div></div>
+      <div class="st-kpi"><div v-for="(x, i) in one.kpi" :key="x[0]" :style="{ '--i': i }"><b><num :v="x[1]" :on="true"></num><i v-if="x[2]">{{ x[2] }}</i></b><span>{{ t(x[0]) }}</span></div></div>
+      <div class="cgrid two">
+        <stock class="in" :key="one.id" :appts="one.all" :span="span" :phone="phone" :t="t" :fmt="fmt"></stock>
+        <article class="st in"><h3>{{ t("Сегодня") }}<small>{{ one.agenda.length }}</small></h3>
+          <div class="mini-p top" v-if="one.agenda.length"><a v-for="a in one.agenda" :key="a.id" href="#" @click.prevent="open('patients', '', a.p.id)"><span class="av" :style="av(a.p)"></span><span><b>{{ a.p.display }}</b><br><small>{{ a.reason }}</small></span><small>{{ time(a.at) }}</small></a></div>
+          <p class="st-0" v-else>{{ t("Записей нет") }}</p></article></div>
+      <div class="cgrid three">
+        <article class="st in"><h3>{{ t("Причины визита") }}</h3><bars :rows="one.reasons" :top="6" :t="t"></bars></article>
+        <article class="st in"><h3>{{ t("По дням недели") }}</h3><cols :rows="one.week" nums></cols></article>
+        <article class="st in"><h3>{{ t("Загрузка по часам") }}</h3><heat :rows="one.heat" :heads="HOURS"></heat></article>
+        <article class="st in"><h3>{{ t("Возраст пациентов") }}</h3><cols :rows="one.ages" nums></cols></article>
+        <article class="st in"><h3>{{ t("Диагнозы") }}</h3><bars :rows="one.dx" :top="6" :t="t"></bars></article>
+        <article class="st in"><h3>{{ t("О враче") }}</h3><dl class="kv2"><div v-for="f in one.facts" :key="f[0]"><dt>{{ t(f[0]) }}</dt><dd>{{ f[1] }}</dd></div></dl></article></div>
+      <template v-if="one.own.length"><h2 class="ch2">{{ t("Пациенты") }}</h2>
+        <div class="faces"><button type="button" v-for="p in one.own" :key="p.id" @click="open('patients', '', p.id)"><span class="av" :style="av(p)"></span>{{ p.display }}</button></div></template>
+    </template>
+    <template v-else-if="tab === 'doctors'">
+      <div class="cfil"><div class="st-seg" role="group"><button v-for="s in SPANS" :key="s[0]" type="button" :aria-pressed="span === s[0]"
+          @click="span = s[0]">{{ t(s[1]) }}</button></div>
+        <button class="btn ghost pdf" type="button" @click="pdf"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v9M6 8.500l4 4 4-4M4 16.500h12"/></svg>PDF</button>
+        <button class="btn" type="button" @click="edit()">{{ t("Добавить врача") }}</button></div>
+      <div class="ticks">
+        <button class="tick" type="button" v-for="d in docs" :key="d.id" @click="open('doctors', '', d.id)">
+          <span class="tk-h"><span class="av" :style="face(d)"></span><span><b>{{ d.name }}</b><small>{{ t(d.label) }}</small></span></span>
+          <spark :pts="d.past"></spark>
+          <span class="tk-n"><b>{{ d.n }}</b><small>{{ t("приёмов") }}</small>
+            <em v-if="d.pct !== null" :class="{ up: d.diff > 0, down: d.diff < 0 }">{{ d.diff > 0 ? "▲" : d.diff < 0 ? "▼" : "" }} {{ d.pct }}%</em></span>
+        </button></div>
+    </template>
+
+    <!-- ---------------- пациенты ---------------- -->
+    <template v-else-if="tab === 'patients' && man">
+      <div class="who">
+        <button class="icon-btn" type="button" @click="open('patients')" :aria-label="t('Назад')"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4M9 5l-5 5 5 5"/></svg></button>
+        <span class="av" :style="av(man.p)"></span>
+        <div><h2>{{ man.p.display }}</h2><p>{{ [man.p.age ? years(man.p.age) : "", man.p.card_no, man.p.phone].filter(Boolean).join(" · ") }}</p></div>
+        <div class="who-b"><a class="btn ghost" :href="'/patients/' + man.p.id">{{ t("Карточка") }}</a><button class="btn ghost pdf" type="button" @click="pdf"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v9M6 8.500l4 4 4-4M4 16.500h12"/></svg>PDF</button></div></div>
+      <div class="st-kpi"><div v-for="(x, i) in man.kpi" :key="x[0]" :style="{ '--i': i }"><b><num :v="x[1]" :on="true"></num></b><span>{{ t(x[0]) }}</span></div></div>
+      <h3 class="tb-h">{{ t("История зубов") }}</h3>
+      <teeth-history :key="man.p.id" :note="man.p.note" :finds="man.finds" :scan-at="man.scanAt" :t="t"></teeth-history>
+      <div class="cgrid two even">
+        <article class="st in"><h3>{{ t("Приёмы по неделям") }}</h3><cols :rows="man.weeks" nums></cols></article>
+        <article class="st in"><h3>{{ t("Находки по важности") }}</h3><ring :rows="man.levels" :t="t"></ring></article></div>
+      <div class="cgrid three">
+        <article class="st in"><h3>{{ t("Причины визита") }}</h3><bars :rows="man.reasons" :top="6" :t="t"></bars></article>
+        <article class="st in"><h3>{{ t("Врачи") }}</h3><bars :rows="man.docs" :t="t"></bars></article>
+        <article class="st in"><h3>{{ t("Что видно на КЛКТ") }}</h3><bars :rows="man.kinds" :top="6" :t="t"></bars></article></div>
+      <div class="cgrid two even">
+        <article class="st in"><h3>{{ t("Диагнозы") }}</h3><ul class="plain-l" v-if="man.note.dx.length"><li v-for="(x, i) in man.note.dx" :key="i"><b>{{ icd(x.name)[1] }}</b><small>{{ [icd(x.name)[0], x.teeth].filter(Boolean).join(" · ") }}</small></li></ul><p class="st-0" v-else>{{ t("Пока пусто") }}</p></article>
+        <article class="st in"><h3>{{ t("Последние приёмы") }}</h3><ul class="plain-l"><li v-for="a in man.recent" :key="a.id"><b>{{ a.reason }}</b><small>{{ dmy(a.at).slice(0, 5) }} {{ time(a.at) }} · {{ nameOf(a.doc) }}</small></li></ul></article></div>
+    </template>
+    <template v-else-if="tab === 'patients'">
+      <div class="cfil">
+        <input class="field" style="max-width:300px;border-radius:999px" v-model="query" :placeholder="t('Поиск')" :aria-label="t('Поиск')">
+        <select class="field" v-model="doc" :aria-label="t('Врач')"><option value="">{{ t("Все врачи") }}</option>
+          <option v-for="d in docs" :key="d.id" :value="d.id">{{ d.name }}</option></select>
+        <button class="btn ghost pdf" type="button" @click="pdf"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v9M6 8.500l4 4 4-4M4 16.500h12"/></svg>PDF</button></div>
+      <div class="fchips" role="tablist"><button v-for="f in filters" :key="f.f" class="fchip" role="tab" :aria-selected="flt === f.f" @click="flt = f.f">{{ t(f.label) }}<b>{{ f.n }}</b></button></div>
+      <table class="pt"><thead><tr>
+          <th v-for="c in COLS" :key="c[0]" :aria-sort="sort === c[0] ? (dir > 0 ? 'ascending' : 'descending') : null"><button type="button" @click="sortBy(c[0])">{{ t(c[1]) }}</button></th></tr></thead>
+        <tbody><tr v-for="r in people" :key="r.p.id" @click="visit($event, r)">
+          <td><a class="pp" :href="url('patients', '', r.p.id)" @click="nav($event, 'patients', '', r.p.id)"><span class="av" :style="av(r.p)"></span><span><b>{{ r.p.display }}</b><small>{{ [r.p.age ? years(r.p.age) : "", r.p.card_no].filter(Boolean).join(" · ") }}</small></span></a></td>
+          <td class="nw" :data-l="t('Телефон')">{{ r.p.phone || "—" }}</td>
+          <td :data-l="t('Лечащий врач')">{{ r.docName || "—" }}</td>
+          <td :data-l="t('Приёмы')">{{ r.n }}<small v-if="r.last">{{ dmy(r.last).slice(0, 5) }}</small></td>
+          <td class="nw" :data-l="t('Следующий')">{{ r.next ? dmy(r.next).slice(0, 5) + " " + time(r.next) : "—" }}</td>
+          <td :data-l="t('Диагноз')">{{ r.dx ? icd(r.dx.name)[1] : "—" }}<small v-if="r.dx">{{ [icd(r.dx.name)[0], r.dx.teeth].filter(Boolean).join(" · ") }}</small></td>
+          <td class="nw" :data-l="t('Находки')"><span class="lv" v-for="l in r.lv" :key="l.k" :title="t(l.name)"><i :class="l.k"></i>{{ l.n }}</span></td>
+          <td :data-l="t('Заключение')">{{ t(r.word) }}</td>
+        </tr></tbody></table>
+      <div class="empty" v-if="!people.length">{{ t("Никого не нашлось") }}</div>
+    </template>
+
+    <!-- ---------------- статистика: листы вбок ---------------- -->
+    <template v-else>
+      <div class="cfil">
+        <div class="st-seg" role="group"><button v-for="(s, i) in SHEETS" :key="s" type="button" :aria-pressed="page === i" @click="to(i)">{{ t(s) }}</button></div>
+        <div class="st-nav"><button v-for="n in [-1, 1]" :key="n" class="icon-btn" type="button" @click="to(page + n)"
+              :disabled="n < 0 ? !page : page === SHEETS.length - 1" :aria-label="t(n < 0 ? 'Назад' : 'Дальше')">
+          <svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+            ><path :d="n < 0 ? 'M12 4l-6 6 6 6' : 'M8 4l6 6-6 6'"/></svg></button></div>
+      </div>
+      <div class="cfil">
+        <select class="field" v-model="doc" :aria-label="t('Врач')"><option value="">{{ t("Все врачи") }}</option>
+          <option v-for="d in docs" :key="d.id" :value="d.id">{{ d.name }}</option></select>
+        <select class="field" v-if="!page" v-model="span" :aria-label="t('Период')"><option v-for="s in SPANS" :key="s[0]" :value="s[0]">{{ t(s[1]) }}</option></select>
+        <button class="btn ghost pdf" type="button" @click="pdf"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v9M6 8.500l4 4 4-4M4 16.500h12"/></svg>PDF</button>
+      </div>
+      <div class="deck" ref="deck" @scroll.passive="onScroll" :key="doc">
+        <div class="slide" :inert="page !== 0">
+          <article class="st in w2"><h3>{{ t("Приёмы по дням") }}<small>{{ sRows.length }}</small></h3><cols :rows="byDay" :dense="byDay.length > 12" :nums="byDay.length <= 12"></cols></article>
+          <article class="st in"><h3>{{ t("Причины визита") }}</h3><bars :rows="reasons" :t="t"></bars></article>
+          <article class="st in"><h3>{{ t("Приёмы по врачам") }}</h3><bars :rows="byDoc" :t="t"></bars></article>
+          <article class="st in"><h3>{{ t("По дням недели") }}</h3><cols :rows="weekdays" nums></cols></article>
+          <article class="st in"><h3>{{ t("Загрузка по часам") }}</h3><heat :rows="sHeat" :heads="HOURS"></heat></article>
+        </div>
+        <div class="slide" :inert="page !== 1">
+          <article class="st in"><h3>{{ t("Возраст") }}<small v-if="avgAge">{{ t("в среднем") }} {{ avgAge }}</small></h3><cols :rows="ages" nums></cols></article>
+          <article class="st in"><h3>{{ t("Пол") }}</h3><ring :rows="sexes" :t="t"></ring></article>
+          <article class="st in"><h3>{{ t("Хронические болезни") }}</h3><bars :rows="chronic" :top="6" :t="t"></bars></article>
+          <article class="st in"><h3>{{ t("Аллергия") }}</h3><bars :rows="allergy" :top="6" :t="t"></bars></article>
+          <article class="st in"><h3>{{ t("Приёмов на пациента") }}</h3><cols :rows="visits" nums></cols></article>
+          <article class="st in"><h3>{{ t("Пациенты по врачам") }}</h3><bars :rows="peopleByDoc" :t="t"></bars></article>
+        </div>
+        <div class="slide" :inert="page !== 2">
+          <article class="st in"><h3>{{ t("Диагнозы по группам") }}</h3><bars :rows="dxGroups" :t="t"></bars></article>
+          <article class="st in"><h3>{{ t("Частые диагнозы") }}</h3><bars :rows="dxTop" :top="6" :t="t"></bars></article>
+          <article class="st in"><h3>{{ t("Находки по важности") }}</h3><ring :rows="levels" :t="t"></ring></article>
+          <article class="st in"><h3>{{ t("Что видно на КЛКТ") }}</h3><bars :rows="findKinds" :t="t"></bars></article>
+          <article class="st in w2"><h3>{{ t("Зубы с находками") }}</h3><teeth-heat :marks="teeth"></teeth-heat></article>
+        </div>
+        <div class="slide" :inert="page !== 3">
+          <article class="st in"><h3>{{ t("Врач согласился с разбором") }}</h3><ring :rows="agree.rows" :mid="agree.pct" unit="%" :t="t"></ring></article>
+          <article class="st in"><h3>{{ t("Заключения") }}</h3><ring :rows="signed" :t="t"></ring></article>
+          <article class="st in"><h3>{{ t("Снимки") }}</h3><ring :rows="scanKinds" :t="t"></ring></article>
+          <article class="st in"><h3>{{ t("Справки") }}</h3><bars :rows="docsKinds" :t="t"></bars></article>
+          <article class="st in w2"><h3>{{ t("Снимки по месяцам") }}</h3><cols :rows="scanMonths" nums></cols></article>
+        </div>
+      </div>
+    </template>
+  </main>
+
+  <!-- ---------------- карточка врача ---------------- -->
+  <template v-if="form">
+    <div class="shade" @click="close"></div>
+    <form class="drawer" role="dialog" aria-modal="true" @submit.prevent="save">
+      <div class="dr-head"><h2>{{ t(form.id ? "Изменить врача" : "Новый врач") }}</h2>
+        <button class="icon-btn" type="button" @click="close" :aria-label="t('Закрыть')">✕</button></div>
+      <div class="dr-body">
+        <label class="wide"><span>{{ t("Фамилия и имя") }}</span><input class="field" v-model="form.name" autocomplete="off"></label>
+        <label v-if="!form.me"><span>{{ t("Специальность") }}</span><select class="field" v-model="form.spec"><option v-for="(s, k) in SPECS" :key="k" :value="k">{{ t(s.label) }}</option></select></label>
+        <label><span>{{ t("Пол") }}</span><select class="field" v-model="form.sex"><option value="Ж">{{ t("женский") }}</option><option value="М">{{ t("мужской") }}</option></select></label>
+        <label><span>{{ t("Стаж, лет") }}</span><input class="field" v-model="form.years" inputmode="numeric" maxlength="2"></label>
+        <label><span>{{ t("Кабинет") }}</span><input class="field" v-model="form.room" maxlength="10"></label>
+        <label><span>{{ t("Часы приёма") }}</span><input class="field" v-model="form.hours" placeholder="09:00–18:00"></label>
+        <label><span>{{ t("Телефон") }}</span><input class="field" v-model="form.phone" type="tel" placeholder="+998"></label>
+        <label class="wide"><span>{{ t("Языки приёма") }}</span><input class="field" v-model="form.langs"></label>
+        <p class="err wide" v-if="form.error">{{ t(form.error) }}</p>
+      </div>
+      <div class="dr-foot">
+        <button v-if="form.id && !form.me" class="pdel" :class="{ armed }" type="button" style="margin-right:auto" @click="drop">{{ t(armed ? "Точно убрать?" : "Убрать из списка") }}</button>
+        <button class="btn" type="submit">{{ t("Сохранить") }}</button>
+      </div>
+    </form>
+  </template>
+
+  <!-- ---------------- лист для PDF: на экране его нет ---------------- -->
+  <section class="pdfs" v-if="full" aria-hidden="true">
+    <header><b><i></i>Actina</b><span>{{ clinic }}<br>{{ dmy(new Date()) }}</span></header>
+    <h1>{{ report.title }}</h1><p v-if="report.sub">{{ report.sub }}</p>
+    <div class="pdfs-k"><div v-for="k in report.kpi" :key="k[0]"><b>{{ k[1] }}</b><span>{{ t(k[0]) }}</span></div></div>
+    <article v-for="x in report.tables" :key="x.title" v-show="x.rows.length"><h2>{{ t(x.title) }}</h2>
+      <table><thead v-if="x.heads"><tr><th v-for="h in x.heads" :key="h">{{ t(h) }}</th></tr></thead>
+        <tbody><tr v-for="(r, i) in x.rows" :key="i"><td v-for="(c, k) in r" :key="k">{{ c }}</td>
+          <td v-if="x.max" class="rb"><i :style="{ width: r[1] / x.max * 100 + '%' }"></i></td></tr></tbody></table></article>
+  </section>
+</div>
+
+<script>
+const { createApp, reactive, computed, toRefs, ref, watch, nextTick } = Vue;
+const lang = ref(i18n.lang);
+i18n.onChange(v => { lang.value = v; });
+const t = s => (lang.value, i18n.t(s));
+window.actinaPaperLang = lang;
+const { pad, keyOf, dmy, time, fmt, api } = actinaKit(lang);
+const { count, roll, day0, add, monday, same, capital } = actinaCharts;
+
+const TABS = [["", "Обзор"], ["doctors", "Врачи"], ["patients", "Пациенты"], ["stats", "Статистика"]];
+const SPANS = [["week", "Неделя"], ["month", "Месяц"], ["all", "Всё время"]];
+const SHEETS = ["Приёмы", "Пациенты", "Диагнозы", "Документы"];
+const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17];
+const AGES = [["0–17", 0, 17], ["18–29", 18, 29], ["30–39", 30, 39], ["40–49", 40, 49], ["50–59", 50, 59], ["60+", 60, 200]];
+const KINDS = { cbct: "КЛКТ", opg: "ОПТГ", periapical: "Прицельный", ios: "Скан" };
+const COLS = [["name", "Пациент"], ["phone", "Телефон"], ["docName", "Лечащий врач"], ["n", "Приёмы"], ["next", "Следующий"],
+  ["dxs", "Диагноз"], ["heavy", "Находки"], ["word", "Заключение"]];
+const LV = [["alert", "k", "Критичная"], ["warning", "v", "Важная"], ["info", "n", "Незначительная"]];
+/* Коды находок. Близость к пазухе — вариант нормы, поэтому слово нейтральное. */
+const CODES = { sinus_close: "Корень рядом с пазухой", bone_loss: "Убыль кости", restoration: "Реставрация", canal_close: "Корень рядом с каналом нерва",
+  tooth_impacted: "Ретенция", tooth_missing: "Нет зуба", canal_filled: "Канал пролечен", endo_treated: "Канал пролечен" };
+const icd = s => { const m = /^([A-ZА-Я]\d\d(?:\.\d+)?)\s+(.+)$/.exec(s); return m ? [m[1], m[2]] : ["", s]; };
+const at = x => +new Date(x.at);
+
+createApp({
+  setup() {
+    const today = day0(new Date()), small = matchMedia("(max-width: 639px)"), phone = ref(small.matches);
+    small.addEventListener("change", () => { phone.value = small.matches; });
+    const s = reactive({ tab: "", span: "month", doc: "", flt: "", query: "", sort: "name", dir: 1, page: 0,
+      patients: [], raw: [], studies: [], finds: [], full: false, error: "", card: "", form: null, armed: false });
+    const staff = ref(actinaStaff.list()), SPECS = actinaStaff.SPECS;
+
+    /* ---- адрес ---- */
+    function route() {
+      const q = new URLSearchParams(location.search), x = q.get("s") || "";
+      s.tab = TABS.some(y => y[0] === x) ? x : ""; s.flt = q.get("f") || ""; s.page = 0; s.card = q.get("id") || ""; s.form = null; s.armed = false; loadFinds();
+      if (s.tab === "stats") { const n = +q.get("p") || 0; if (n) nextTick(() => setTimeout(() => to(n, true), 60)); }
+    }
+    const url = (x, f, id) => "/chief.html" + (x ? "?s=" + x + (f ? "&f=" + f : "") + (id ? "&id=" + id : "") : "");
+    function open(x, f, id) { s.doc = ""; s.query = ""; history.pushState(null, "", url(x, f, id)); route(); scrollTo(0, 0); }
+    const go = x => open(x);
+    function nav(e, x, f, id) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); open(x, f, id); }
+    addEventListener("popstate", route);
+
+    /* ---- данные ----
+       Общего списка приёмов у сервера нет: обходим карточки по шесть разом. */
+    const pool = (list, fn) => { const q = [...list]; return Promise.all(Array.from({ length: 6 }, async () => { for (let p; (p = q.shift());) await fn(p); })); };
+    async function load() {
+      // Демонстрационная карта без имени и года — не пациент, в счёт не идёт.
+      s.patients = (await api("/api/patients?limit=1000")).patients.filter(p => !p.archived && !/^DEMO/.test(p.card_no || ""));
+      const raw = [], studies = [];
+      await pool(s.patients, async p => {
+        const [a, d] = await Promise.all([api(`/api/patients/${p.id}/appointments`), p.studies_count ? api(`/api/patients/${p.id}`) : { studies: [] }]);
+        raw.push(...a.appointments.map(x => ({ ...x, p }))); studies.push(...d.studies.map(x => ({ ...x, p })));
+      });
+      s.raw = raw.sort((a, b) => at(a) - at(b)); s.studies = studies; s.full = true;
+    }
+    let got = null;
+    function loadFinds() {
+      return got ||= (async () => {
+        while (!s.full && !s.error) await new Promise(r => setTimeout(r, 80));
+        const out = [];
+        await pool(s.patients.filter(p => p.last && p.last.case_id), async p => {
+          const f = await api(`/api/cbct/findings/${encodeURIComponent(p.last.case_id)}`).catch(() => null);
+          // Отклонённое врачом находкой не считаем.
+          if (f) out.push(...f.findings.filter(x => x.review !== "rejected").map(x => ({ ...x, p })));
+        });
+        s.finds = out;
+      })();
+    }
+
+    /* ---- чей приём ---- */
+    const shared = computed(() => actinaStaff.assign(s.raw, staff.value));
+    const appts = computed(() => shared.value.appts);
+    const lead = computed(() => shared.value.lead);
+    const nameOf = id => (staff.value.find(d => d.id === id) || {}).name || "";
+
+    /* ---- период ---- */
+    const range = computed(() => {
+      if (s.span === "week") { const a = monday(today); return { a, b: add(a, 7), pa: add(a, -7) }; }
+      if (s.span === "month") { const y = today.getFullYear(), m = today.getMonth(); return { a: new Date(y, m, 1), b: new Date(y, m + 1, 1), pa: new Date(y, m - 1, 1) }; }
+      const l = s.raw;
+      return l.length ? { a: day0(l[0].at), b: add(l[l.length - 1].at, 1), pa: null } : { a: today, b: add(today, 1), pa: null };
+    });
+    const add0 = d => day0(d);
+    const between = (a, b) => appts.value.filter(x => { const d = new Date(x.at); return d >= a && d < b; });
+    const rows = computed(() => between(add0(range.value.a), add0(range.value.b)));
+
+    /* ---- пациенты ---- */
+    const table = computed(() => {
+      const by = {}; for (const a of s.raw) (by[a.p.id] ||= []).push(a);
+      const now = Date.now();
+      return s.patients.map(p => {
+        const l = by[p.id] || [], past = l.filter(a => at(a) < now), next = l.find(a => at(a) >= now), n = actinaNote.split(p.note);
+        const lv = (p.last && p.last.levels) || {}, r = p.last && p.last.review, dx = n.dx[n.dx.length - 1];
+        return { p, note: n, name: p.display, phone: p.phone || "", docId: lead.value[p.id] || "", docName: nameOf(lead.value[p.id]), n: l.length,
+          last: past.length ? past[past.length - 1].at : "", next: next ? next.at : "", dx, dxs: dx ? icd(dx.name)[1] : "",
+          lv: LV.map(x => ({ k: x[1], name: x[2], n: lv[x[0]] })).filter(x => x.n), heavy: (lv.alert || 0) * 100 + (lv.warning || 0) * 10 + (lv.info || 0) / 10,
+          alert: lv.alert || 0, signed: !!(r && r.signed), wait: !!(r && r.total && !r.signed),
+          word: !r || !r.total ? "нет" : r.signed ? "подписано" : r.reviewed >= r.total ? "ждёт подписи" : "не разобрано" };
+      });
+    });
+    const FILTERS = [["", "Все", () => true], ["sign", "Ждут подписи", r => r.wait], ["alert", "Критичные находки", r => r.alert],
+      ["nonext", "Без новой записи", r => !r.next]];
+    const ofDoc = r => !s.doc || r.docId === s.doc;
+    const mine = computed(() => table.value.filter(ofDoc));
+    const filters = computed(() => FILTERS.map(([f, label, ok]) => ({ f, label, n: mine.value.filter(ok).length })));
+    const people = computed(() => {
+      const q = s.query.trim().toLowerCase(), ok = (FILTERS.find(f => f[0] === s.flt) || FILTERS[0])[2], k = s.sort;
+      return mine.value.filter(ok).filter(r => !q || [r.name, r.phone, r.p.card_no, r.docName, r.dxs].join(" ").toLowerCase().includes(q))
+        // Пустое всегда внизу, в какую бы сторону ни сортировали.
+        .sort((a, b) => (a[k] === "") - (b[k] === "") || (typeof a[k] === "number" ? a[k] - b[k] : String(a[k]).localeCompare(String(b[k]), "ru")) * s.dir);
+    });
+    function sortBy(k) { if (s.sort === k) s.dir = -s.dir; else { s.sort = k; s.dir = ["n", "heavy"].includes(k) ? -1 : 1; } }
+    function visit(e, r) { if (!e.target.closest("a")) open("patients", "", r.p.id); }
+    function years(n) {
+      if (lang.value === "uz") return n + " yosh";
+      const a = n % 10, b = n % 100;
+      return n + (a === 1 && b !== 11 ? " год" : a > 1 && a < 5 && (b < 12 || b > 14) ? " года" : " лет");
+    }
+
+    /* ---- обзор ---- */
+    const kpi = computed(() => {
+      const n = rows.value.length, prev = range.value.pa ? between(range.value.pa, range.value.a).length : 0;
+      const busy = new Set(rows.value.map(r => keyOf(r.at))).size, notes = table.value.map(r => r.note);
+      return [
+        { k: "Приёмов", v: n, d: prev ? n - prev : null, href: "/desk.html?s=calendar" },
+        { k: "Сегодня", v: appts.value.filter(r => same(r.at, today)).length, href: "/desk.html?s=calendar" },
+        { k: "В среднем за день", v: busy ? Math.round(n / busy * 10) / 10 : 0, href: url("stats"), tab: "stats" },
+        { k: "Пациентов", v: s.patients.length, href: url("patients"), tab: "patients" },
+        { k: "Врачей", v: staff.value.length, href: url("doctors"), tab: "doctors" },
+        { k: "Снимков", v: s.studies.length, href: "/desk.html?s=scans" },
+        { k: "Диагнозов", v: notes.reduce((x, y) => x + y.dx.length, 0), href: "/desk.html?s=dx" },
+        { k: "Справок", v: notes.reduce((x, y) => x + y.docs.length, 0), href: "/desk.html?s=docs" }];
+    });
+    const need = computed(() => FILTERS.slice(1).map(([f, label, ok]) => ({ f, label, n: table.value.filter(ok).length })));
+    const grid = list => [1, 2, 3, 4, 5, 6, 0].map(d => ({ d, label: fmt(add(monday(today), (d + 6) % 7), { weekday: "short" }),
+      cells: HOURS.map(h => list.filter(a => { const x = new Date(a.at); return x.getDay() === d && x.getHours() === h; }).length) }))
+      .filter(r => r.d || r.cells.some(Boolean));
+    const heat = computed(() => grid(rows.value));
+
+    /* ---- врачи ---- */
+    const buckets = (list, cuts, of) => cuts.map(([label, a, b]) => ({ label, n: list.filter(x => of(x) >= a && of(x) <= b).length }));
+    const docs = computed(() => staff.value.map(d => {
+      const all = appts.value.filter(a => a.doc === d.id), n = rows.value.filter(a => a.doc === d.id), now = Date.now();
+      const agenda = all.filter(a => same(a.at, today)), next = all.find(a => at(a) >= now), own = table.value.filter(r => r.docId === d.id).map(r => r.p);
+      const pts = roll(all, s.span, today), past = pts.filter(x => !x.ahead), a0 = past.length ? past[0].n : 0, a1 = past.length ? past[past.length - 1].n : 0;
+      const work = new Set(n.map(a => keyOf(a.at))).size, people = new Set(n.map(a => a.p.id)).size;
+      const wait = table.value.filter(r => r.docId === d.id && r.wait).length, g = grid(n);
+      return { ...d, label: SPECS[d.spec].label, all, n: n.length, agenda, next, own, past, people, wait,
+        diff: a1 - a0, pct: a0 ? Math.abs((a1 - a0) / a0 * 100).toFixed(1).replace(".", ",") : null,
+        share: rows.value.length ? Math.round(n.length / rows.value.length * 100) : 0,
+        kpi: [["Приёмов", n.length], ["Сегодня", agenda.length], ["В среднем за день", work ? Math.round(n.length / work * 10) / 10 : 0], ["Пациентов", people],
+          ["От всех приёмов", rows.value.length ? Math.round(n.length / rows.value.length * 100) : 0, "%"], ["Лечащий врач у", own.length], ["Ждут подписи", wait], ["Уже записаны", all.filter(a => at(a) >= now).length]],
+        reasons: count(n, a => a.reason), heat: g,
+        week: g.map(r => ({ label: r.label, now: today.getDay() === r.d, n: n.filter(a => new Date(a.at).getDay() === r.d).length })),
+        ages: buckets([...new Map(n.map(a => [a.p.id, a.p])).values()].filter(p => p.age), AGES, p => p.age),
+        dx: count(table.value.filter(r => r.docId === d.id).flatMap(r => r.note.dx), x => icd(x.name)[1]),
+        facts: [["Стаж, лет", d.years], ["Кабинет", d.room], ["Часы приёма", d.hours], ["Телефон", d.phone], ["Почта", d.mail], ["Номер лицензии", d.lic], ["Языки приёма", d.langs]].filter(f => f[1] && f[1] !== "—") };
+    }));
+    const one = computed(() => s.tab === "doctors" && docs.value.find(d => d.id === s.card));
+
+    /* ---- один пациент ---- */
+    const man = computed(() => {
+      const r = s.tab === "patients" && s.card && table.value.find(x => String(x.p.id) === s.card);
+      if (!r) return null;
+      const l = appts.value.filter(a => a.p.id === r.p.id), f = s.finds.filter(x => x.p.id === r.p.id), w = new Map();
+      if (l.length) for (let d = monday(l[0].at); d <= new Date(l[l.length - 1].at); d = add(d, 7)) w.set(+d, { label: dmy(d).slice(0, 5), n: 0, now: same(d, monday(today)) });
+      for (const a of l) w.get(+monday(a.at)).n++;
+      const past = l.filter(a => at(a) < Date.now());
+      return { ...r, visits: l, weeks: [...w.values()], reasons: count(l, a => a.reason), docs: count(l, a => nameOf(a.doc)), recent: past.slice(-6).reverse(),
+        levels: levelsOf(f), kinds: kindsOf(f), finds: f, scanAt: (r.p.last && s.studies.find(x => x.legacy_case === r.p.last.case_id) || {}).taken_at || "",
+        kpi: [["Приёмов", l.length], ["Уже записаны", l.length - past.length], ["Снимков", s.studies.filter(x => x.p.id === r.p.id).length], ["Находок", f.length],
+          ["Диагнозов", r.note.dx.length], ["Справок", r.note.docs.length], ["Критичных находок", r.alert], ["Врачей", new Set(l.map(a => a.doc)).size]] };
+    });
+    const face = d => actinaAvatar.style("", null, actinaAvatar.doctor(d));
+    function edit(d) {
+      const src = d ? staff.value.find(x => x.id === d.id) : { name: "", spec: "therapy", sex: "Ж", years: "", room: "", hours: "09:00–18:00", phone: "", langs: "" };
+      s.form = { ...src, error: "" };
+    }
+    function save() {
+      const f = s.form;
+      if (!f) return;
+      if (!f.name.trim()) { f.error = "Укажите имя"; return; }
+      const { error, ...d } = f;
+      try { actinaStaff.save({ ...d, name: d.name.trim() }); } catch (e) { f.error = "Не сохранилось"; return; }
+      staff.value = actinaStaff.list(); s.form = null;
+    }
+    let arm;
+    function drop() {
+      clearTimeout(arm);
+      if (!s.armed) { s.armed = true; arm = setTimeout(() => { s.armed = false; }, 3000); return; }
+      actinaStaff.remove(s.form.id); staff.value = actinaStaff.list(); open("doctors");
+    }
+    function close() { s.form = null; s.armed = false; }
+    addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+
+    /* ---- статистика ---- */
+    const sRows = computed(() => rows.value.filter(a => !s.doc || a.doc === s.doc));
+    const byDay = computed(() => {
+      const { a, b } = range.value, out = [], n = {};
+      for (const r of sRows.value) { const k = keyOf(r.at); n[k] = (n[k] || 0) + 1; }
+      for (let d = day0(a); d < b; d = add(d, 1)) out.push({ label: s.span === "week" ? fmt(d, { weekday: "short" }) : d.getDate(), n: n[keyOf(d)] || 0,
+        now: same(d, today), tip: fmt(d, { day: "numeric", month: "long" }) });
+      if (out.length <= 31) return out;
+      const w = new Map();                       // длинный период — неделями, иначе столбцы слипаются
+      for (let d = monday(a); d < b; d = add(d, 7)) w.set(+d, { label: dmy(d).slice(0, 5), n: 0, now: same(d, monday(today)), tip: dmy(d).slice(0, 5) + "–" + dmy(add(d, 6)).slice(0, 5) });
+      for (const r of sRows.value) w.get(+monday(r.at)).n++;
+      return [...w.values()];
+    });
+    const reasons = computed(() => count(sRows.value, a => a.reason));
+    const byDoc = computed(() => count(sRows.value, a => nameOf(a.doc)));
+    const weekdays = computed(() => grid(sRows.value).map(r => ({ label: r.label, n: sRows.value.filter(a => new Date(a.at).getDay() === r.d).length, now: today.getDay() === r.d })));
+    const sHeat = computed(() => grid(sRows.value));
+
+    const aged = computed(() => mine.value.filter(r => r.p.age));
+    const ages = computed(() => buckets(aged.value, AGES, r => r.p.age));
+    const avgAge = computed(() => aged.value.length ? Math.round(aged.value.reduce((x, r) => x + r.p.age, 0) / aged.value.length) : 0);
+    const sexes = computed(() => [{ name: "Женщины", n: mine.value.filter(r => r.p.sex === "Ж").length }, { name: "Мужчины", n: mine.value.filter(r => r.p.sex === "М").length }]);
+    const words = k => count(mine.value.flatMap(r => String(r.note.extra[k] || "").split(/[,;]/)).filter(x => x.trim() && !/^\s*(нет|—|-|не выявлен\S*)\s*$/i.test(x)), x => x);
+    const chronic = computed(() => words("Хронические")), allergy = computed(() => words("Аллергия"));
+    const visits = computed(() => buckets(mine.value, [["0", 0, 0], ["1–5", 1, 5], ["6–10", 6, 10], ["11–15", 11, 15], ["16–20", 16, 20], ["21+", 21, 1e6]], r => r.n));
+    const peopleByDoc = computed(() => count(mine.value, r => r.docName));
+
+    const dxAll = computed(() => mine.value.flatMap(r => r.note.dx));
+    const dxGroups = computed(() => count(dxAll.value, x => (actinaPaper.GROUPS.find(g => g[1].includes(actinaPaper.family(icd(x.name)[0]))) || [])[0]));
+    const dxTop = computed(() => count(dxAll.value, x => icd(x.name)[1]));
+    const myIds = computed(() => new Set(mine.value.map(r => r.p.id)));
+    const sFinds = computed(() => s.finds.filter(f => myIds.value.has(f.p.id)));
+    const levelsOf = l => LV.map(([k, c, name]) => ({ name, n: l.filter(f => f.severity === k).length, color: `var(--lv-${c})` }));
+    const kindsOf = l => count(l, f => CODES[f.code] || "Другое");
+    const teethOf = l => {
+      const m = {};
+      for (const f of l) for (const n of new Set(f.teeth && f.teeth.length ? f.teeth : f.tooth ? [f.tooth] : [])) m[n] = (m[n] || 0) + 1;
+      return m;
+    };
+    const levels = computed(() => levelsOf(sFinds.value)), findKinds = computed(() => kindsOf(sFinds.value)), teeth = computed(() => teethOf(sFinds.value));
+
+    const agree = computed(() => {
+      let ok = 0, no = 0;
+      for (const r of mine.value) { const v = r.p.last && r.p.last.review; if (v) { ok += v.confirmed || 0; no += v.rejected || 0; } }
+      return { pct: ok + no ? Math.round(ok / (ok + no) * 100) : 0, rows: [{ name: "Подтверждено", n: ok }, { name: "Отклонено", n: no }] };
+    });
+    const signed = computed(() => [{ name: "подписано", n: mine.value.filter(r => r.signed).length }, { name: "ждёт подписи", n: mine.value.filter(r => r.wait).length }]);
+    const shots = computed(() => s.studies.filter(x => myIds.value.has(x.p.id)));
+    const scanKinds = computed(() => count(shots.value, x => KINDS[x.kind] || x.kind));
+    const scanMonths = computed(() => {
+      const out = [];
+      for (let i = 11; i >= 0; i--) {
+        const d = new Date(today.getFullYear(), today.getMonth() - i, 1), k = keyOf(d).slice(0, 7);
+        out.push({ label: lang.value === "uz" ? fmt(d, { month: "long" }).slice(0, 3) : d.toLocaleDateString("ru-RU", { month: "short" }).replace(".", ""), tip: fmt(d, { month: "long", year: "numeric" }), now: !i,
+          n: shots.value.filter(x => keyOf(x.taken_at || x.uploaded_at).slice(0, 7) === k).length });
+      }
+      return out;
+    });
+    const docsKinds = computed(() => count(mine.value.flatMap(r => r.note.docs), x => x.name));
+
+    /* ---- PDF ----
+       Печатный лист собирается из того же, что на экране, и уходит в окно
+       печати: «Сохранить как PDF». Имя файла браузер берёт из заголовка. */
+    const place = (() => { try { return actinaDoctor.read(); } catch (e) { return {}; } })();
+    const clinic = [place.clinic, place.city].filter(x => x && x !== "—").join(", ");
+    const tab2 = (title, rows, top = 10) => { const l = rows.filter(x => x.n).slice(0, top); return { title, rows: l.map(x => [capital(t(x.name || String(x.label))), x.n]), max: Math.max(1, ...l.map(x => x.n)) }; };
+    const docTable = () => ({ title: "Врачи", heads: ["Врач", "Специальность", "Приёмы", "От всех", "Пациенты", "Сегодня", "Ждут подписи"],
+      rows: docs.value.map(d => [d.name, t(d.label), d.n, d.share + "%", d.people, d.agenda.length, d.wait]) });
+    const manTable = l => ({ title: "Пациенты", heads: ["Пациент", "Карта", "Врач", "Приёмы", "Следующий", "Диагноз", "Заключение"],
+      rows: l.map(r => [r.p.display, r.p.card_no || "—", r.docName || "—", r.n, r.next ? dmy(r.next).slice(0, 5) : "—", r.dxs || "—", t(r.word)]) });
+    const report = computed(() => {
+      const a = range.value, when = dmy(a.a) + " – " + dmy(add(a.b, -1)), K = l => l.map(x => [x[0], String(x[1]).replace(".", ",") + (x[2] || "")]);
+      if (one.value) { const d = one.value; return { title: d.name, sub: (d.full || t(d.label)) + " · " + when, kpi: K(d.kpi),
+        tables: [tab2("Причины визита", d.reasons), tab2("По дням недели", d.week), tab2("Возраст пациентов", d.ages), tab2("Диагнозы", d.dx),
+          { title: "О враче", rows: d.facts.map(f => [t(f[0]), f[1]]) }, manTable(table.value.filter(r => r.docId === d.id))] }; }
+      if (man.value) { const m = man.value; return { title: m.p.display, sub: [m.p.age ? years(m.p.age) : "", m.p.card_no, m.p.phone].filter(Boolean).join(" · "), kpi: K(m.kpi),
+        tables: [{ title: "Диагнозы", rows: m.note.dx.map(x => [icd(x.name)[0], icd(x.name)[1], x.teeth || ""]) },
+          { title: "История зубов", heads: ["Дата", "Зуб", "Запись", "Врач"], rows: actinaTeeth.events(m.p.note, m.finds, m.scanAt).map(e => [actinaTeeth.show(e.d), e.n, [t(e.title), e.text].filter(Boolean).join(". "), e.by || t(e.src)]) },
+          tab2("Находки по важности", m.levels), tab2("Что видно на КЛКТ", m.kinds),
+          tab2("Причины визита", m.reasons), tab2("Врачи", m.docs),
+          { title: "Приёмы", heads: ["Дата", "Время", "Причина", "Врач"], rows: m.visits.map(v => [dmy(v.at), time(v.at), v.reason, nameOf(v.doc)]) }] }; }
+      if (s.tab === "doctors") return { title: t("Статистика врачей"), sub: when, kpi: K([["Врачей", docs.value.length], ["Приёмов", rows.value.length], ["Сегодня", appts.value.filter(r => same(r.at, today)).length]]),
+        tables: [docTable(), tab2("Приёмы по врачам", count(rows.value, x => nameOf(x.doc))), tab2("Пациенты по врачам", count(table.value, r => r.docName))] };
+      if (s.tab === "patients") return { title: t("Статистика пациентов"), sub: [s.doc ? nameOf(s.doc) : "", s.flt ? t((FILTERS.find(f => f[0] === s.flt) || FILTERS[0])[1]) : ""].filter(Boolean).join(" · "),
+        kpi: K([["Пациентов", people.value.length], ["Ждут подписи", people.value.filter(r => r.wait).length], ["Критичные находки", people.value.filter(r => r.alert).length]]), tables: [manTable(people.value)] };
+      return { title: t(s.tab ? "Статистика" : "Отчёт по клинике"), sub: [s.doc ? nameOf(s.doc) : "", when].filter(Boolean).join(" · "), kpi: K(kpi.value.map(x => [x.k, x.v])),
+        tables: [docTable(), tab2("Причины визита", reasons.value), tab2("По дням недели", weekdays.value), tab2("Возраст", ages.value), tab2("Пол", sexes.value), tab2("Диагнозы по группам", dxGroups.value),
+          tab2("Находки по важности", levels.value), tab2("Что видно на КЛКТ", findKinds.value), tab2("Заключения", signed.value), tab2("Снимки", scanKinds.value), tab2("Справки", docsKinds.value),
+          tab2("Хронические болезни", chronic.value), tab2("Аллергия", allergy.value)] };
+    });
+    async function pdf() {
+      await loadFinds();
+      await nextTick();
+      const old = document.title;
+      document.title = "Actina — " + report.value.title + " " + dmy(new Date());
+      window.print();
+      document.title = old;
+    }
+
+    /* ---- листы вбок ---- */
+    const deck = ref(null);
+    const step = () => deck.value.clientWidth + parseFloat(getComputedStyle(deck.value).columnGap || 0);
+    const onScroll = () => { s.page = Math.max(0, Math.min(SHEETS.length - 1, Math.round(deck.value.scrollLeft / step()))); };
+    function to(i, now) {
+      if (!deck.value) return;
+      deck.value.scrollTo({ left: Math.max(0, Math.min(SHEETS.length - 1, i)) * step(),
+        behavior: now || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
+    // Смена врача пересоздаёт ленту ради анимации: лист остаётся тем же.
+    watch(() => s.doc, () => { const i = s.page; nextTick(() => to(i, true)); });
+
+    route();
+    load().catch(e => { console.warn("кабинет главврача:", e); s.error = "Данные не загрузились"; });
+
+    return { ...toRefs(s), TABS, SPANS, SHEETS, HOURS, COLS, SPECS, t, fmt, dmy, time, icd, phone, deck, onScroll, to, go, nav, open,
+      appts, kpi, need, heat, docs, one, face, man, url, nameOf, clinic, report, pdf, edit, save, drop, close, filters, people, sortBy, visit, years,
+      sRows, byDay, reasons, byDoc, weekdays, sHeat, ages, avgAge, sexes, chronic, allergy, visits, peopleByDoc,
+      dxGroups, dxTop, levels, findKinds, teeth, agree, signed, scanKinds, scanMonths, docsKinds,
+      av: p => actinaAvatar.style(String(p.id), p), toggleTheme: () => actinaTheme.toggle(),
+      out: () => { actinaAuth.end(); location.href = "/"; } };
+  },
+}).component("num", actinaCharts.Num).component("stock", actinaCharts.Stock).component("bars", actinaChief.Bars)
+  .component("cols", actinaChief.Cols).component("ring", actinaChief.Ring).component("heat", actinaChief.Heat)
+  .component("spark", actinaChief.Spark).component("teeth-heat", actinaChief.TeethHeat).component("teeth-history", actinaTeeth.History).mount("#app");
+</script>
+</html>

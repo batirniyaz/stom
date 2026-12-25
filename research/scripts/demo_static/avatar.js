@@ -112,11 +112,23 @@
 
   /** Объект стиля для `:style` во Vue. photo — уже загруженное фото врача. */
   function style(key, opts, photo) {
+    // Демо-карточки: лица сгенерированы, живых людей на них нет. Рисунок
+    // остаётся вторым слоем на случай, если файл не загрузился.
+    var demo = !photo && opts && opts.is_example && /^NK-20(4[1-9]|5\d|60)$/.exec(opts.card_no || "");
     return {
-      backgroundImage: "url('" + (photo || portrait(key, opts)) + "')",
+      backgroundImage: (demo ? "url('/faces/20" + demo[1] + ".jpg')," : "") + "url('" + (photo || portrait(key, opts)) + "')",
       backgroundSize: "cover",
       backgroundPosition: "center",
     };
+  }
+
+  /* Вымышленные врачи из doctor.js и staff.js. Лица сгенерированы, живых
+     людей на них нет. Своё фото, загруженное в профиле, их перебивает. */
+  var DOCTORS = { "Каримова Мадина": "d1", "Садыкова Азиза": "d2", "Юсупов Рустам": "d3",
+                  "Ибрагимов Тимур": "d4", "Алимова Дилноза": "d5", "Назаров Бехзод": "d6" };
+  function doctor(d) {
+    var f = DOCTORS[d.name];
+    return d.photo || (f ? "/faces/" + f + ".jpg" : portrait("doctor:" + (d.name || ""), { sex: d.sex }));
   }
 
   /** Готовый кружок строкой — для экранов без Vue. */
@@ -126,6 +138,6 @@
       + s.backgroundImage + ';background-size:cover;background-position:center"></span>';
   }
 
-  window.actinaAvatar = { portrait: portrait, style: style, html: html,
+  window.actinaAvatar = { portrait: portrait, doctor: doctor, style: style, html: html,
                           initials: initials, ageOf: ageOf };
 })();

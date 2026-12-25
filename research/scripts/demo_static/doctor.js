@@ -71,9 +71,7 @@
      инициалы. Последняя ступень нужна не для красоты — `avatar.js`
      подключён не на всех экранах, и шапка не должна от этого пустеть. */
   function avatarHtml(d) {
-    const src = d.photo
-      || (window.actinaAvatar ? actinaAvatar.portrait("doctor:" + (d.name || ""),
-                                                      { sex: d.sex }) : "");
+    const src = window.actinaAvatar ? actinaAvatar.doctor(d) : d.photo || "";
     return src
       ? `<span class="doc-av" style="background-image:url('${src}')"></span>`
       : `<span class="doc-av">${initials(d.name || "Врач")}</span>`;
@@ -96,6 +94,10 @@
         background: linear-gradient(135deg, #2fc4b2, #1b6f8f);
         background-size: cover; background-position: center; flex: none;
       }
+      .chief-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px 0 11px;
+        border-radius: 99px; background: var(--text); color: var(--bg); font-size: 14px; font-weight: 600; }
+      .chief-btn:hover { opacity: .82; }
+      @media (max-width: 599px) { .chief-btn { width: 40px; padding: 0; justify-content: center; } .chief-btn span { display: none; } }
       .doc-modal {
         position: fixed; inset: 0; z-index: 90; display: grid;
         place-items: center; padding: 18px; background: rgba(6, 9, 13, .72);
@@ -183,6 +185,12 @@
       }
       return;
     }
+    if (ses.role === "chief") {          // у главврача вместо портрета — вход в его кабинет
+      box.innerHTML = `<a class="chief-btn" href="/chief.html" title="Главврач" aria-label="Главврач">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.500 3v5.500c0 4.600-3 7.900-7.500 9.500-4.500-1.600-7.500-4.900-7.500-9.500V6zM12 8.500v6M9 11.500h6"/></svg><span>Главврач</span></a>`;
+      return;
+    }
     const d = read();
     const who = d.name || ses.phone || "Врач";
     box.innerHTML = "";
@@ -195,7 +203,7 @@
        край: на разборе он отодвигал полосу пациента, и ширина шапки
        зависела от того, кто вошёл. Кто вошёл, видно по лицу; имя целиком —
        в подсказке и на самой странице профиля, куда кнопка и ведёт. */
-    btn.title = who + " · профиль врача";
+    btn.title = who + " · " + (window.i18n ? i18n.t("профиль врача") : "профиль врача");
     btn.setAttribute("aria-label", btn.title);
     btn.innerHTML = avatarHtml(d);
     /* Клик по имени ведёт на СТРАНИЦУ профиля, а не открывает окно: у
