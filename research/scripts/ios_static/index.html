@@ -1,6 +1,7 @@
 <meta charset="utf-8">
 <link rel="stylesheet" href="/app.css">
 <title>Actina — 3D интраоральный скан</title>
+<script src="/buddy.js" defer></script>
 <style>
   /* Палитра и шрифт — из /app.css, одни на все экраны (см. комментарий там).
      Здесь остаётся только имя, которого в общем наборе нет. */
@@ -15,7 +16,7 @@
   canvas { display: block; width: 100%; height: 100%; }
   #loading {
     position: absolute; inset: 0; display: flex; align-items: center;
-    justify-content: center; background: rgba(11,15,22,.8);
+    justify-content: center; background: rgba(10,23,51,.8);
     color: var(--cyan); font-size: 14px;
   }
   #loading.hidden { display: none; }
@@ -143,6 +144,7 @@
   }
 </style>
 
+<script src="/i18n-uz.js"></script>
 <script src="/i18n.js"></script>
 <script src="/patient-bar.js"></script>
 
@@ -325,7 +327,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b0f16);
+scene.background = new THREE.Color(0x0a1733);
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 5000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -344,8 +346,18 @@ function resize() {
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize);
-(function loop() {
-  requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera);
+/* Кадры по необходимости: мышь на модели — до 60, в покое — 4 (подхватить
+   смену слоя), окно без фокуса — 2. */
+let wakeUntil = performance.now() + 3000, lastFrame = 0;
+const wake = () => { wakeUntil = performance.now() + 1500; };
+for (const ev of ["pointerdown", "pointermove", "wheel", "touchmove"])
+  renderer.domElement.addEventListener(ev, wake, { passive: true });
+addEventListener("resize", wake);
+(function loop(now = performance.now()) {
+  requestAnimationFrame(loop);
+  if (now - lastFrame < (now < wakeUntil ? 15 : document.hasFocus() ? 250 : 500)) return;
+  lastFrame = now;
+  controls.update(); renderer.render(scene, camera);
 })();
 
 const teeth = {}, gums = {};

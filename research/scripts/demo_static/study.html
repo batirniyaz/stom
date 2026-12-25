@@ -1,5 +1,6 @@
 <meta charset="utf-8">
 <title>Actina — снимок</title>
+<script src="/buddy.js" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/app.css">
 <style>
@@ -90,11 +91,13 @@
              color: var(--muted); margin: 2px 0 6px; cursor: pointer; }
 </style>
 
+<script src="/i18n-uz.js"></script>
+<script src="/i18n.js"></script>
 <script src="/vue.global.prod.js"></script>
 
 <div id="app">
   <header class="hdr">
-    <a class="wm" href="/patients"><i></i>Actina</a>
+    <a class="wm" href="/"><i></i>Actina</a>
     <div class="brand">
       <p>{{ study ? study.kind_label : 'Снимок' }}</p>
     </div>
@@ -105,6 +108,7 @@
       <a class="tab" href="/ios">Скан</a>
       <a class="tab" href="/logs">Журнал</a>
     </nav>
+    <div id="lang-switch" v-pre></div>
   </header>
 
   <div class="ctx" v-if="patient">

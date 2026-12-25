@@ -121,7 +121,8 @@
     const bar = document.createElement("div");
     bar.className = "pbar";
     bar.innerHTML = `
-      <a class="pb-back" href="/patients/${p.id}">← Карточка</a>
+      <a class="pb-back" href="/patients/${p.id}" title="К карточке пациента"
+         aria-label="К карточке пациента">←<span> Карточка</span></a>
       <span class="pb-name">${esc(p.display)}</span>
       <span class="pb-sub">${parts.join(" · ")}</span>
       <span class="pb-studies">${chips}</span>

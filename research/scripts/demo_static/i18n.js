@@ -1,6 +1,10 @@
-/* Язык интерфейса: русский (по умолчанию) и каракалпакский.
+/* Язык интерфейса: русский (по умолчанию), узбекский и каракалпакский.
  *
- * Что переводится и что НЕТ. Переводится ОБВЯЗКА: кнопки, заголовки панелей,
+ * УЗБЕКСКИЙ переводит всё, включая тексты находок с сервера: словарь лежит в
+ * i18n-uz.js, поиск по нему — функция `uz()` ниже. Не переводится то, чего в
+ * словаре нет: имена, ответы Actis и PDF, который собирает сервер.
+ *
+ * КАРАКАЛПАКСКИЙ — только обвязка. Переводится ОБВЯЗКА: кнопки, заголовки панелей,
  * названия вкладок, легенды, подписи управления. Клинический текст —
  * формулировки находок, план лечения, названия патологий и оговорки — остаётся
  * РУССКИМ, и это решение, а не недоделка:
@@ -213,11 +217,69 @@
   const KNOWN = ["ru", "kk", "uz"];
   let lang = KNOWN.indexOf(fromUrl) >= 0
     ? fromUrl : (localStorage.getItem(KEY) || "ru");
+  if (window.I18N_UZ) DICT.uz = window.I18N_UZ;
   if (lang !== "ru" && !DICT[lang]) lang = "ru";   // словаря нет — не делаем вид
   if (fromUrl) localStorage.setItem(KEY, lang);
 
+  /* ===== узбекский: поиск по словарю =====
+     Половина текста на экране собрана из кусков и чисел («Корень 26 у дна
+     пазухи: 0.2 мм»), поэтому точного совпадения мало. Порядок поиска: строка
+     целиком, с числами вместо «#», без знаков по краям, затем по частям.
+     Не нашлась хоть одна часть — возвращаем русский целиком: наполовину
+     переведённая находка опаснее непереведённой. */
+  const CYR = /[А-Яа-яЁё]/;
+  // Список зубов через запятую — одно «число»: длина у него любая.
+  const NUM = /\d+(?:[.,]\d+)?(?:, \d+)*/g;
+  const squash = s => String(s).replace(/\s+/g, " ").trim();
+  let uzMap = null;
+  const uzCache = new Map();
+  function uzLook(s) {
+    if (!uzMap) {
+      uzMap = new Map();
+      for (const k in DICT.uz) uzMap.set(k.replace(NUM, "#"), DICT.uz[k]);
+    }
+    const v = uzMap.get(s.replace(NUM, "#"));
+    if (v === undefined) return null;
+    const nums = s.match(NUM) || [];
+    if (/\{\d\}/.test(v)) return v.replace(/\{(\d)\}/g, (_, i) => nums[i - 1]);
+    let i = 0;
+    return v.replace(NUM, () => nums[i++]);
+  }
+  const SPLITS = [". ", " · ", ": ", "; ", " — ", ", ", " ("];
+  function uzFind(s) {
+    if (!CYR.test(s)) return s;
+    const hit = uzLook(s);
+    if (hit !== null) return hit;
+    const card = /^карта (\S+)$/.exec(s);       // номер карты бывает с буквами
+    if (card) return "karta " + card[1];
+    // Знаки по краям («· найдено 5», «Загрузка…») в словаре не держим.
+    const m = /^([^A-Za-zА-Яа-яЁё0-9«]*)(.*?)([^A-Za-zА-Яа-яЁё0-9»%³]*)$/.exec(s);
+    if (m && m[2] && m[2] !== s) {
+      const core = uzLook(m[2]);
+      if (core !== null) return m[1] + core + m[3];
+    }
+    for (const sep of SPLITS) {
+      const i = s.indexOf(sep);
+      if (i <= 0) continue;
+      const a = uzFind(s.slice(0, i));
+      if (a === null) continue;
+      const b = uzFind(s.slice(i + sep.length));
+      if (b !== null) return a + sep + b;
+    }
+    return null;
+  }
+  function uz(s) {
+    const k = squash(s);
+    if (!uzCache.has(k)) {
+      if (uzCache.size > 5000) uzCache.clear();
+      uzCache.set(k, uzFind(k));
+    }
+    return uzCache.get(k);
+  }
+
   function t(s) {
     if (lang === "ru") return s;
+    if (lang === "uz") { const v = uz(s); return v === null ? s : v; }
     const d = DICT[lang];
     if (!d) return s;
     // Текст в разметке переносится по строкам, в словаре ключ записан одной
@@ -231,15 +293,80 @@
    * переключение переводило бы уже переведённый текст и портило его. */
   function apply(root) {
     (root || document).querySelectorAll("[data-i18n]").forEach(el => {
-      if (el.dataset.i18nRu === undefined) el.dataset.i18nRu = el.textContent.trim();
+      // Обход страницы мог успеть раньше: тогда русский помнит он, а в узле
+      // уже перевод, и назад на русский было бы не вернуться.
+      const b = el.firstChild && was.get(el.firstChild);
+      if (el.dataset.i18nRu === undefined)
+        el.dataset.i18nRu = (b && b.text ? b.text[0] : el.textContent).trim();
       el.textContent = t(el.dataset.i18nRu);
     });
     (root || document).querySelectorAll("[data-i18n-title]").forEach(el => {
-      if (el.dataset.i18nTitleRu === undefined) el.dataset.i18nTitleRu = el.title;
+      const b = was.get(el);
+      if (el.dataset.i18nTitleRu === undefined)
+        el.dataset.i18nTitleRu = b && b.title ? b.title[0] : el.title;
       el.title = t(el.dataset.i18nTitleRu);
     });
-    document.documentElement.lang = lang === "kk" ? "kaa" : "ru";
+    document.documentElement.lang = ({ kk: "kaa", uz: "uz" })[lang] || "ru";
+    sweep(document.documentElement);
   }
+
+  /* ===== узбекский: обход страницы =====
+     Большая часть экрана рисуется из JS и меток data-i18n не несёт.
+     Размечать её всю — тысяча правок, и каждая новая строка снова выпадала
+     бы. Поэтому переводим сами текстовые узлы и следим за новыми. Исходный
+     русский помним на узле: по нему возвращаемся назад и узнаём, что
+     страница записала поверх новый текст. */
+  const ATTRS = ["title", "placeholder", "aria-label"];
+  const SKIP = /^(SCRIPT|STYLE|TEXTAREA)$/;
+  const was = new WeakMap();         // узел -> { ключ: [русский, перевод] }
+  function swap(node, key, cur, put) {
+    const box = was.get(node) || {};
+    const old = box[key];
+    if (lang !== "uz") {
+      if (old && old[1] === cur) put(old[0]);
+      if (old) { delete box[key]; }
+      return;
+    }
+    if (!cur || !CYR.test(cur)) return;
+    const v = uz(cur);
+    if (v === null || v === squash(cur)) return;
+    const out = /^\s*/.exec(cur)[0] + v + /\s*$/.exec(cur)[0];
+    box[key] = [cur, out];
+    was.set(node, box);
+    put(out);
+  }
+  function sweepText(n) {
+    const p = n.parentElement;
+    if (!p || SKIP.test(p.tagName)) return;
+    // У <option> без value значением служит сам текст: фиксируем русский,
+    // иначе на сервер ушёл бы перевод.
+    if (p.tagName === "OPTION" && !p.hasAttribute("value")) p.setAttribute("value", p.text);
+    swap(n, "text", n.data, v => { n.data = v; });
+  }
+  function sweepAttrs(el) {
+    for (const a of ATTRS)
+      if (el.hasAttribute(a)) swap(el, a, el.getAttribute(a), v => el.setAttribute(a, v));
+  }
+  function sweep(root) {
+    if (root.nodeType === 3) return sweepText(root);
+    if (root.nodeType !== 1 || SKIP.test(root.tagName) && root.tagName !== "TEXTAREA") return;
+    sweepAttrs(root);
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    while (w.nextNode()) {
+      const n = w.currentNode;
+      if (n.nodeType === 3) sweepText(n); else sweepAttrs(n);
+    }
+  }
+  new MutationObserver(list => {
+    if (lang !== "uz") return;
+    for (const m of list) {
+      if (m.type === "characterData") sweepText(m.target);
+      else if (m.type === "attributes") sweepAttrs(m.target);
+      else m.addedNodes.forEach(sweep);
+    }
+  }).observe(document.documentElement, {
+    childList: true, subtree: true, characterData: true,
+    attributes: true, attributeFilter: ATTRS });
 
   let setLang = function (v) {
     lang = DICT[v] ? v : "ru";
@@ -255,9 +382,7 @@
     if (box) {
       box.innerHTML = "";
       /* RU / UZ — решение по рынку: клиника работает на русском и
-         узбекском. Узбекского словаря ещё нет, и кнопка честно говорит об
-         этом вместо того, чтобы молча оставить русский текст: «переключил,
-         ничего не изменилось» читается как поломка.
+         узбекском.
 
          Каракалпакский словарь (DICT.kk) из файла НЕ УДАЛЁН: он написан и
          проверен, и переводится им обвязка, а не клинический текст.
@@ -268,11 +393,6 @@
         b.textContent = label;
         b.className = "lang-btn" + (code === lang ? " on" : "");
         b.onclick = () => {
-          if (code === "uz" && !DICT.uz) {
-            b.textContent = "скоро";
-            setTimeout(() => { b.textContent = label; }, 1600);
-            return;
-          }
           setLang(code);
           box.querySelectorAll("button").forEach(x =>
             x.classList.toggle("on", x.textContent === (lang === "ru" ? "RU" : "UZ")));

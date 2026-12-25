@@ -1,0 +1,143 @@
+/* Кабинет главврача. Шапка, поля, окна — patients.css; графики — stats.css.
+ * Сначала телефон: 640 — планшет, 1000 — компьютер. */
+.ctop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 8px 0 20px; }
+.ctop h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+.ctabs { display: flex; gap: 3px; padding: 3px; border-radius: 999px; background: var(--panel-2); overflow-x: auto; scrollbar-width: none;
+         order: 3; flex: 0 0 100%; }
+.ctabs::-webkit-scrollbar { display: none; }
+.ctabs button { flex: 1 0 auto; min-height: 42px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--muted);
+                font-size: 14.5px; font-weight: 600; }
+.ctabs button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.cfil { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 16px; }
+.cfil select.field { width: auto; border-radius: 999px; font-size: 14.5px; min-height: 44px; padding-left: 18px; }
+.cfil .st-nav { display: flex; }
+
+/* своя анимация появления: карточки рисуются сразу, без ожидания прокрутки */
+.chief .st, .chief .st-kpi > div { opacity: 1; transform: none; animation: ch-in .55s cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes ch-in { from { opacity: 0; transform: translateY(18px); } }
+.cgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.cgrid + .cgrid, .st-kpi + .cgrid { margin-top: 10px; }
+.chief .st h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.chief .st h3 small { font-weight: 400; font-size: 13px; letter-spacing: 0; }
+.chief .stock { min-height: 360px; }
+.chief .cols { min-height: 170px; }
+.chief .st-kpi > a { color: inherit; }
+.st-kpi a:hover span { text-decoration: underline; text-underline-offset: 3px; }
+
+/* что требует внимания */
+.need { display: grid; gap: 0; margin: auto 0; }
+.need button { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 15px 0; border: 0;
+               border-bottom: 1px solid var(--line); background: none; color: inherit; text-align: left; font-size: 15px; }
+.need button:last-child { border-bottom: 0; }
+.need b { font-size: 34px; font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+.need button:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.need svg { width: 20px; height: 20px; color: var(--dim); }
+
+/* врачи: каждый — как бумага на бирже */
+.ch2 { margin: 30px 0 14px; font-size: 21px; font-weight: 700; letter-spacing: -.025em; }
+.ticks { display: grid; gap: 10px; }
+.ticks.strip, .ticks.charts { grid-auto-flow: column; grid-auto-columns: min(82%, 330px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+.ticks.charts { grid-auto-columns: min(90%, 440px); }
+.ticks.strip::-webkit-scrollbar, .ticks.charts::-webkit-scrollbar { display: none; }
+.ticks.strip > *, .ticks.charts > * { scroll-snap-align: center; }
+.ticks.charts .st { min-height: 330px; }
+.tick, .chief .stock { --up: #2fd08a; --down: #ff6b6b; }
+:root[data-theme="light"] .tick, :root[data-theme="light"] .chief .stock { --up: #0b8f57; --down: #cf3232; }
+.tick { display: flex; flex-direction: column; gap: 16px; padding: 20px 0 0; min-width: 0; border: 0; border-radius: 26px; overflow: hidden; font: inherit; color: inherit; text-align: left;
+        background: color-mix(in srgb, var(--panel-2) 74%, transparent); transition: background .2s, transform .35s cubic-bezier(.2, .8, .2, 1); }
+.tick:hover { background: var(--panel-3); transform: translateY(-3px); }
+.tk-h, .tk-n { display: flex; align-items: center; gap: 14px; padding: 0 20px; min-width: 0; } .tk-h .av { width: 52px; height: 52px; flex: none; }
+.tk-h b { display: block; font-size: 16.5px; font-weight: 700; letter-spacing: -.015em; line-height: 1.25; } .tk-h small { font-size: 13.5px; color: var(--muted); }
+.tk-n { align-items: baseline; gap: 8px; order: 1; } .tk-n b { font-size: 36px; font-weight: 700; letter-spacing: -.045em; line-height: 1; } .tk-n small { font-size: 13.5px; color: var(--muted); }
+.tk-n em { margin-left: auto; font-style: normal; font-size: 15px; font-weight: 600; color: var(--muted); } .tk-n em.up { color: var(--up); } .tk-n em.down { color: var(--down); }
+.spark { order: 2; display: block; width: 100%; height: 92px; --c: var(--up); animation: sk-draw 1.3s cubic-bezier(.4, 0, .2, 1) .1s backwards; } .spark.down { --c: var(--down); }
+.spark .l { fill: none; stroke: var(--c); stroke-width: 2.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.spark .a { fill: color-mix(in srgb, var(--c) 14%, transparent); }
+
+/* страница врача и пациента */
+.who { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 4px 0 20px; }
+.who .icon-btn { margin-left: -10px; } .who > .av { width: 74px; height: 74px; flex: none; } .who > div:not(.who-b) { flex: 1; min-width: 160px; }
+.who h2 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; } .who p { margin: 5px 0 0; color: var(--muted); font-size: 14.5px; }
+.who-b { display: flex; gap: 8px; } .chief .btn.ghost { display: inline-flex; align-items: center; gap: 8px; border: 0; background: var(--panel-2); color: var(--text); }
+.chief .btn.ghost:hover { background: var(--panel-3); } .cfil .pdf { margin-left: auto; }
+.chief .st-kpi > div > span { color: var(--muted); }
+.chief .kv2 { columns: 1; margin: 0; }
+.faces { display: flex; flex-wrap: wrap; gap: 8px; }
+.faces button { display: flex; align-items: center; gap: 10px; padding: 6px 18px 6px 6px; border: 0; border-radius: 999px; background: var(--panel-2); color: inherit; font-size: 14.5px; font-weight: 600; }
+.faces button:hover { background: var(--panel-3); } .faces .av { width: 38px; height: 38px; }
+.plain-l { list-style: none; margin: 0; padding: 0; } .plain-l li { padding: 11px 0; border-bottom: 1px solid var(--line); } .plain-l li:last-child { border: 0; }
+.plain-l b { display: block; font-size: 15px; font-weight: 600; } .plain-l small { font-size: 13px; color: var(--muted); white-space: normal; }
+.mini-p { display: grid; } .mini-p.top { align-content: start; max-height: 420px; overflow-y: auto; } .mini-p a { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; color: inherit; font-size: 14.5px; }
+.mini-p .av { width: 34px; height: 34px; } .mini-p a:hover b { text-decoration: underline; text-underline-offset: 3px; } .mini-p b { font-weight: 600; } .mini-p small { color: var(--muted); }
+
+/* пациенты: на телефоне карточки, на компьютере таблица */
+.pt { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pt thead { display: none; }
+.pt tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 16px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.pt td { padding: 0; min-width: 0; } .pt td:first-child { grid-column: 1 / -1; }
+.pt td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; color: var(--dim); }
+.pt td small { display: block; font-size: 12.5px; color: var(--muted); }
+.pt .pp { display: flex; align-items: center; gap: 12px; color: inherit; min-width: 0; } .pt .pp b { display: block; font-size: 15px; font-weight: 600; }
+.pt .pp .av { width: 40px; height: 40px; }
+.pt .lv { margin: 0 9px 0 0; }
+
+/* тепловые сетки */
+.heat { display: grid; grid-template-columns: 28px repeat(var(--n), minmax(0, 1fr)); gap: 3px; margin: auto 0; align-items: center; }
+.heat small { text-align: center; }
+.heat i, .th4 i { display: grid; place-items: center; min-height: 36px; border-radius: 7px; font-style: normal; font-size: 12.5px; font-weight: 600;
+          background: color-mix(in srgb, var(--text) calc(5% + var(--k) * .9), transparent); }
+.heat i.hi, .th4 i.hi { color: var(--bg); }
+.th4 { display: grid; grid-template-columns: 1fr; gap: 6px; margin: auto 0; }
+.th4 > div { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+.th4 i { min-height: 46px; align-content: center; line-height: 1.15; font-size: 14px; } .th4 i small { font-size: 10.5px; font-weight: 400; color: inherit; opacity: .65; }
+
+/* листы статистики вбок */
+.chief .deck { align-items: start; }
+.chief .slide { align-content: start; gap: 10px; }
+.chief .ring > b span { display: block; }
+
+@media (min-width: 640px) {
+  .ctabs { order: 0; flex: 0 1 auto; margin-left: auto; } .ctabs button { flex: none; padding: 0 18px; }
+  .ctop { margin: clamp(10px, 2vh, 24px) 0 24px; } .ctop h1 { font-size: 36px; }
+  .cgrid, .ticks { gap: 12px; } .cgrid + .cgrid, .st-kpi + .cgrid { margin-top: 12px; }
+  .cgrid.two, .cgrid.three, .ticks:not(.strip, .charts), .chief .slide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chief .slide { gap: 12px; }
+  .th4 { grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .chief .ringbox { flex-direction: row; gap: 28px; } .chief .ring { width: 150px; } .chief .ring > b { font-size: 34px; } .chief .ringbox .lg { flex: 1; width: auto; }
+}
+@media (min-width: 1000px) {
+  .cgrid.three, .ticks:not(.strip, .charts) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .who h2 { font-size: 34px; } .ticks.strip, .ticks.charts { margin: 0; padding: 0; }
+  .cgrid.three .ringbox { flex-direction: column; }
+  .cgrid.two { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } .cgrid.even { grid-template-columns: 1fr 1fr; }
+  .chief .slide .w2 { grid-column: 1 / -1; }
+  .pt thead { display: table-header-group; } .pt tr { display: table-row; }
+  .pt td, .pt th { padding: 11px 14px 11px 0; border-bottom: 1px solid var(--line); vertical-align: middle; text-align: left; }
+  .pt td[data-l]::before { display: none; }
+  .pt th { font-weight: 400; padding-bottom: 8px; }
+  .pt th button { padding: 0; border: 0; background: none; color: var(--dim); font-size: 13px; white-space: nowrap; }
+  .pt th button:hover, .pt th[aria-sort] button { color: var(--text); } .pt th[aria-sort="ascending"] button::after { content: " ↑"; } .pt th[aria-sort="descending"] button::after { content: " ↓"; }
+  .pt tbody tr:hover { background: color-mix(in srgb, var(--panel-2) 60%, transparent); }
+  .pt .nw { white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { .chief * { animation: none !important; } }
+
+/* лист PDF */
+.pdfs { display: none; }
+@media print {
+  body { background: #fff !important; } body > *:not(#app), #app > *:not(.pdfs) { display: none !important; }
+  .pdfs, .pdfs * { visibility: visible; }   /* desk.css на печати прячет всё */
+  .pdfs { display: block; color: #000; font-size: 10pt; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pdfs header { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 12pt; border-bottom: 1.5pt solid #000; } .pdfs header span { text-align: right; color: #555; }
+  .pdfs header b { font-size: 15pt; } .pdfs header b i { display: inline-block; width: 7pt; height: 7pt; margin-right: 6pt; border-radius: 50%; background: #000; }
+  .pdfs h1 { margin: 20pt 0 2pt; font-size: 24pt; letter-spacing: -.03em; line-height: 1.1; } .pdfs > p { margin: 4pt 0 0; color: #555; }
+  .pdfs-k { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12pt 10pt; margin: 18pt 0 4pt; } .pdfs-k b { display: block; font-size: 20pt; letter-spacing: -.03em; line-height: 1.1; } .pdfs-k span { color: #555; font-size: 9pt; }
+  .pdfs article { margin-top: 18pt; } .pdfs h2 { margin: 0 0 6pt; font-size: 12.5pt; break-after: avoid; }
+  .pdfs table { width: 100%; border-collapse: collapse; } .pdfs tr { break-inside: avoid; } .pdfs th { text-align: left; font-weight: 400; color: #555; font-size: 8.5pt; }
+  .pdfs th, .pdfs td { padding: 4pt 8pt 4pt 0; border-bottom: .5pt solid #ccc; vertical-align: top; } .pdfs .rb { width: 45%; vertical-align: middle; } .pdfs .rb i { display: block; height: 6pt; border-radius: 0 2pt 2pt 0; background: #000; }
+  @page { size: A4; margin: 15mm; }
+}
+/* в узкой карточке 31 подпись не встаёт */
+.charts .cols.month small { visibility: hidden; width: 0; display: flex; justify-content: center; }
+.charts .cols.month > div:nth-child(5n) small, .charts .cols.month > div:first-child small { visibility: visible; }
+@media (max-width: 639px) { .cfil .pdf { margin-left: 0; } }

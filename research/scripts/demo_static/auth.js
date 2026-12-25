@@ -24,8 +24,11 @@
     } catch (e) { return null; }
   }
 
-  function start(phone, remember) {
-    const s = { phone: phone || "", at: Date.now() };
+  /* Роль: "doctor" или "chief" (главврач). Её выбирает сам вошедший, сервер
+     о ней не знает и данные по ней НЕ закрывает: это разные экраны, а не
+     разные права. Права появятся вместе с проверкой входа на сервере. */
+  function start(phone, remember, as) {
+    const s = { phone: phone || "", at: Date.now(), role: as === "chief" ? "chief" : "doctor" };
     const store = remember ? localStorage : sessionStorage;
     try { store.setItem(KEY, JSON.stringify(s)); } catch (e) {}
     // Если врач раньше просил запомнить компьютер, а теперь снял галочку —
@@ -45,18 +48,22 @@
   /* Защита экрана. Вызывается в <head> страницы, ДО отрисовки: иначе врач
      на долю секунды видит чужой экран, а на показе это читается как сбой.
      Возврат запоминаем, чтобы после входа попасть туда, куда шли. */
-  function guard() {
-    if (read() || isGuest()) return true;
+  function guard(need) {
+    if (need === "chief" ? role() === "chief" : read() || isGuest()) return true;
     try { sessionStorage.setItem("actina_after", location.pathname + location.search); } catch (e) {}
-    location.replace("/?login=1");
+    location.replace("/?login=" + (need || "1"));
     return false;
   }
+
+  function role() { const s = read(); return s ? s.role || "doctor" : ""; }
+  const home = () => role() === "chief" ? "/chief.html" : "/desk.html";
 
   function afterLogin() {
     let t = null;
     try { t = sessionStorage.getItem("actina_after"); sessionStorage.removeItem("actina_after"); } catch (e) {}
-    return t || "/patients";
+    // Врача на экран главврача не возвращаем: его туда не пустят.
+    return t && (role() === "chief" || !t.startsWith("/chief")) ? t : home();
   }
 
-  window.actinaAuth = { read, start, end, guard, isGuest, afterLogin, KEY };
+  window.actinaAuth = { read, start, end, guard, isGuest, afterLogin, role, home, KEY };
 })();

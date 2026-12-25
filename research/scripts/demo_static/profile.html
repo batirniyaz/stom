@@ -4,246 +4,159 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Actina — профиль врача</title>
+<!-- Тема — до стилей: иначе тёмная мигает белым экраном. -->
+<script src="/theme.js"></script>
+<script src="/buddy.js" defer></script>
 <link rel="stylesheet" href="/app.css">
+<!-- Шапка, поля, кнопки и заголовки общие с экраном пациентов: своя копия
+     разъехалась бы с ним при первой же правке. -->
+<link rel="stylesheet" href="/patients.css">
 <script src="/auth.js"></script>
 <script>actinaAuth.guard();</script>
+<script src="/i18n-uz.js"></script>
 <script src="/i18n.js"></script>
 <script src="/avatar.js"></script>
 <script src="/doctor.js"></script>
 <style>
-  /* Профиль врача отдельной СТРАНИЦЕЙ, а не окном поверх списка.
-     Окном он и был: три поля и «Сохранить». Но у профиля три разные
-     задачи — кто я (имя уходит в заключение), сколько я уже разобрал и
-     как отсюда выйти, — и окно, которое надо закрыть, чтобы увидеть
-     список, для этого не годится. */
-  /* Ширина общая со списком пациентов (`--page-w`): шапка выровнена
-     по ней, и своя ширина здесь развела бы их снова. */
-  main { max-width: var(--page-w); margin: 0 auto;
-         padding: 22px var(--page-pad) 60px; }
-  .crumb { margin-bottom: 14px; }
-  .crumb a { color: var(--muted); text-decoration: none; font-size: 13px; }
-  .crumb a:hover { color: var(--text); }
+  /* Только то, чего нет в patients.css. Сначала телефон, потом шире. */
+  .me { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 18px;
+        align-items: center; margin: 4px 0 8px; }
+  .me h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.025em;
+           line-height: 1.15; overflow-wrap: anywhere; }
+  .me .sub { font-size: 14px; margin-top: 4px; }
+  .me .draft-pill { display: inline-block; margin-top: 8px; }
+  .me .draft-pill[hidden] { display: none; }
+  .ava { position: relative; padding: 0; border: 0; background: none; border-radius: 50%; }
+  .ava .av { display: grid; place-items: center; width: 76px; height: 76px;
+             font-size: 24px; font-weight: 700; }
+  .ava svg { position: absolute; right: -4px; bottom: -4px; width: 32px; height: 32px;
+             padding: 6px; border-radius: 50%; background: var(--text); color: var(--bg);
+             border: 3px solid var(--bg); }
 
-  .pcard {
-    display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
-    background: var(--panel); border: 1px solid var(--line);
-    border-radius: 16px; padding: 20px 22px; margin-bottom: 14px;
-  }
-  .avw { position: relative; flex: none; }
-  .av-big {
-    width: 96px; height: 96px; border-radius: 50%; display: grid;
-    place-items: center; font-size: 30px; font-weight: 700; color: #04211d;
-    background: linear-gradient(135deg, #2fc4b2, #1b6f8f);
-    object-fit: cover; overflow: hidden;
-  }
-  img.av-big { background: none; }
-  .cam {
-    position: absolute; right: -2px; bottom: -2px; width: 30px; height: 30px;
-    border-radius: 50%; border: 2px solid var(--panel); cursor: pointer;
-    background: var(--panel-2); color: var(--muted); font-size: 13px;
-    display: grid; place-items: center;
-  }
-  .cam:hover { color: var(--text); }
-  .pwho h1 { margin: 0 0 4px; font-size: 26px; font-weight: 600; }
-  .pwho .sub { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
-  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
-  .chip {
-    font-size: 12.5px; padding: 4px 11px; border-radius: 999px;
-    border: 1px solid var(--line); color: var(--muted);
-  }
-  .chip b { color: var(--text); font-family: var(--mono); font-weight: 500;
-            margin-left: 5px; }
-  .demo-note {
-    margin-top: 10px; font-size: 12px; color: var(--warn);
-    background: rgba(214, 163, 39, .10); border: 1px solid rgba(214, 163, 39, .35);
-    border-radius: 9px; padding: 6px 10px; display: inline-block;
-  }
-  .demo-note[hidden] { display: none; }
+  .nums { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; margin: 32px 0 0; }
+  .nums b { display: block; font-size: 32px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+  .nums span { font-size: 13.5px; color: var(--muted); }
 
-  .tiles { display: grid; gap: 10px; margin-bottom: 14px;
-           grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-  .tile { background: var(--panel); border: 1px solid var(--line);
-          border-radius: 14px; padding: 15px 17px; }
-  .tile .v { font-size: 27px; font-weight: 600; color: var(--accent);
-             font-variant-numeric: tabular-nums; line-height: 1.1; }
-  .tile .k { font-size: 12.5px; color: var(--muted); margin-top: 5px; }
+  .form { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+  .form .wide { flex: 0 0 100%; }
+  .form textarea { max-width: 640px; }
+  .form .more-btn { text-align: left; }
+  .form label { display: block; font-size: 13px; color: var(--muted); min-width: 0; }
+  .form .field { margin-top: 6px; }
+  .form [hidden] { display: none; }
+  .form .acts { display: flex; align-items: center; gap: 14px; }
+  .form .acts .btn { flex: 1; }
+  .saved { font-size: 14px; color: var(--muted); }
+  .saved:empty { display: none; }
 
-  .cols { display: grid; gap: 14px; grid-template-columns: 1.4fr 1fr; }
-  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
-  .card { background: var(--panel); border: 1px solid var(--line);
-          border-radius: 14px; padding: 18px 20px; }
-  .card h2 { margin: 0 0 14px; font-size: 11.5px; font-weight: 600;
-             letter-spacing: .09em; text-transform: uppercase;
-             color: var(--accent); }
-  .form { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
-  @media (max-width: 680px) { .form { grid-template-columns: 1fr; } }
-  .form label { display: block; font-size: 12px; color: var(--muted);
-                margin-bottom: 4px; }
-  .form .wide { grid-column: 1 / -1; }
-  .field {
-    width: 100%; font: inherit; font-size: 13.5px; color: var(--text);
-    background: var(--bg); border: 1px solid var(--line); border-radius: 9px;
-    padding: 9px 11px;
-  }
-  .field:focus { outline: none; border-color: rgba(47,196,178,.5); }
-  textarea.field { resize: vertical; min-height: 72px; }
-  .acts { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px;
-          justify-content: flex-end; }
-  .saved { font-size: 12.5px; color: var(--ok); }
-
-  .kv { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px;
-        font-size: 13px; }
-  .kv dt { color: var(--muted); }
-  .kv dd { margin: 0; }
-  .note {
-    margin-top: 14px; font-size: 12px; color: var(--warn);
-    background: rgba(214,163,39,.09); border: 1px solid rgba(214,163,39,.25);
-    border-radius: 9px; padding: 9px 11px; line-height: 1.5;
-  }
-  .lang { display: flex; gap: 6px; }
-  .lang button {
-    font: inherit; font-size: 12.5px; padding: 5px 13px; border-radius: 999px;
-    border: 1px solid var(--line); background: none; color: var(--muted);
-    cursor: pointer;
-  }
-  .lang button.on { color: var(--accent); border-color: rgba(47,196,178,.45);
-                    background: rgba(47,196,178,.12); }
-  .acts-list { display: flex; flex-direction: column; gap: 0; font-size: 13px; }
-  .act {
-    display: grid; grid-template-columns: 96px 1fr; gap: 12px;
-    padding: 9px 0; border-bottom: 1px solid var(--line);
-  }
+  .side { display: grid; gap: 0 48px; }
+  .act { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px;
+         padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
   .act:last-child { border-bottom: 0; }
-  .act time { color: var(--muted); font-family: var(--mono); font-size: 12px; }
-  .act .what { min-width: 0; }
-  .acts-empty { color: var(--muted); font-size: 12.5px; }
-  .out-row { margin-top: 16px; }
-  .btn-out {
-    font: inherit; font-size: 13px; padding: 9px 16px; border-radius: 10px;
-    cursor: pointer; color: var(--lv-k); background: rgba(224,82,82,.10);
-    border: 1px solid rgba(224,82,82,.55);
+  .act small { display: block; font-size: 13px; color: var(--muted); }
+  .act time { color: var(--dim); font-size: 13px; white-space: nowrap; }
+  .seg.three { grid-template-columns: repeat(3, auto); width: fit-content; max-width: 100%; margin: 0 0 14px; }
+  .seg.three button { font-size: 14px; padding: 0 14px; }
+  .out { width: 100%; }
+
+  @media (min-width: 640px) {
+    .me h1 { font-size: 34px; }
+    .ava .av { width: 96px; height: 96px; }
+    .nums { grid-template-columns: repeat(4, 1fr); }
+    .nums b { font-size: 40px; }
+    .form .acts .btn { flex: none; min-width: 150px; }
+    .out { width: auto; }
   }
-  .btn-out:hover { background: rgba(224,82,82,.2); }
+  @media (min-width: 1000px) {
+    .side { grid-template-columns: 1fr 1fr; }
+  }
 </style>
 </head>
 <body>
 
 <header class="hdr">
   <a class="wm" href="/" title="На главную"><i></i>Actina</a>
-  <a class="hdr-nav" href="/patients">Пациенты</a>
   <div class="hdr-right">
     <div id="lang-switch"></div>
+    <button class="icon-btn" id="theme-btn" type="button"
+            title="Сменить тему" aria-label="Сменить тему">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+        <circle cx="9" cy="9" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M9 1.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/></svg>
+    </button>
     <div class="who" id="who"></div>
   </div>
 </header>
 
-<main>
-  <div class="crumb"><a href="/patients">← Пациенты</a></div>
-
-  <div class="pcard">
-    <span class="avw">
-      <span class="av-big" id="av">ВР</span>
-      <button class="cam" id="cam" title="Загрузить фото"
-              aria-label="Загрузить фото">📷</button>
-      <input type="file" id="photo" accept="image/*" hidden>
-    </span>
-    <div class="pwho">
+<main class="page">
+  <div class="me">
+    <a class="icon-btn back" href="/patients" title="Все пациенты" aria-label="Все пациенты">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+        ><path d="M16 10H4M9 5l-5 5 5 5"/></svg></a>
+    <button class="ava" id="cam" type="button" title="Загрузить фото" aria-label="Загрузить фото">
+      <span class="av" id="av"></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linejoin="round" aria-hidden="true"
+        ><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7l1.6-2.5h6.8L17 7h2.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.8" r="3.6"/></svg>
+    </button>
+    <input type="file" id="photo" accept="image/*" hidden>
+    <div>
       <h1 id="h-name">Врач</h1>
-      <div class="sub" id="h-sub">—</div>
-      <div class="chips" id="h-chips"></div>
-      <div class="demo-note" id="demo-note" hidden>Профиль заполнен для
-        показа — замените поля своими и нажмите «Сохранить».</div>
+      <div class="sub" id="h-spec"></div>
+      <div class="sub" id="h-clinic"></div>
+      <!-- Врач вымышленный, пока не сохранили своего. Метка обязана быть
+           видна: имя отсюда печатается в заключении. -->
+      <span class="draft-pill" id="demo-note" hidden
+            title="Профиль заполнен для показа — замените поля своими и нажмите «Сохранить»."
+        >пример</span>
     </div>
   </div>
 
-  <!-- Счётчики СЧИТАЮТСЯ ПО ДАННЫМ, а не рисуются: это работа врача за
-       всё время, и выдуманное число здесь обесценило бы остальные. -->
-  <div class="tiles" id="tiles"></div>
+  <!-- Счётчики СЧИТАЮТСЯ ПО ДАННЫМ, а не рисуются. -->
+  <div class="nums" id="tiles"></div>
 
-  <div class="cols">
-    <div class="card">
-      <h2>О враче</h2>
-      <div class="form">
-        <div>
-          <label for="f-name">Фамилия и имя</label>
-          <input class="field" id="f-name" placeholder="Каримова Мадина">
-        </div>
-        <div>
-          <label for="f-spec">Специальность</label>
-          <input class="field" id="f-spec" placeholder="стоматолог-терапевт, рентгенолог">
-        </div>
-        <div>
-          <label for="f-clinic">Клиника</label>
-          <input class="field" id="f-clinic" placeholder="название и город">
-        </div>
-        <div>
-          <label for="f-years">Стаж, лет</label>
-          <input class="field" id="f-years" type="number" min="0" max="60">
-        </div>
-        <div>
-          <label for="f-phone">Телефон</label>
-          <input class="field" id="f-phone" placeholder="+998 ">
-        </div>
-        <div>
-          <label for="f-mail">Почта</label>
-          <input class="field" id="f-mail" type="email" placeholder="—">
-        </div>
-        <div>
-          <label for="f-lic">Номер лицензии</label>
-          <input class="field" id="f-lic" placeholder="—">
-        </div>
-        <div>
-          <label for="f-langs">Языки приёма</label>
-          <input class="field" id="f-langs" placeholder="русский, каракалпакский">
-        </div>
-        <div class="wide">
-          <label for="f-about">О себе</label>
-          <textarea class="field" id="f-about"
-            placeholder="что принимаете, на чём специализируетесь"></textarea>
-        </div>
-        <div class="acts">
-          <span class="saved" id="saved"></span>
-          <button class="btn" id="save">Сохранить</button>
-        </div>
-      </div>
-      <div class="note">Имя из профиля печатается в заключении и в подписи
-        под находками. Учётных записей в системе нет: профиль хранится в
-        этом браузере, а подпись под находками — отметка врача, а не
-        электронная подпись.</div>
+  <h2 class="sect">О враче</h2>
+  <form class="form fit" id="form">
+    <!-- Имя печатается в заключении и в подписи под находками. Подпись —
+         отметка врача, а не электронная: учётных записей нет, профиль
+         хранится в этом браузере. -->
+    <label><span>Фамилия и имя</span><input class="field" id="f-name"
+           title="Печатается в заключении и в подписи под находками" autocomplete="name"></label>
+    <label><span>Специальность</span><input class="field" id="f-spec"></label>
+    <label><span>Клиника</span><input class="field" id="f-clinic"></label>
+    <label><span>Телефон</span><input class="field" id="f-phone" type="tel" placeholder="+998"></label>
+    <button class="more-btn wide" type="button" id="more">Ещё</button>
+    <label data-more hidden><span>Почта</span><input class="field" id="f-mail" type="email"></label>
+    <label data-more hidden><span>Стаж, лет</span><input class="field" id="f-years"
+           inputmode="numeric" maxlength="2"></label>
+    <label data-more hidden><span>Номер лицензии</span><input class="field" id="f-lic"></label>
+    <label data-more hidden><span>Языки приёма</span><input class="field" id="f-langs"></label>
+    <label class="wide" data-more hidden><span>О себе</span><textarea class="field note"
+           id="f-about"></textarea></label>
+    <div class="acts wide">
+      <button class="btn" id="save" disabled>Сохранить</button>
+      <span class="saved" id="saved" role="status"></span>
     </div>
+  </form>
 
-    <div>
-      <div class="card" style="margin-bottom:14px">
-        <h2>Вход и язык</h2>
-        <dl class="kv">
-          <dt>Вход</dt><dd id="s-how">по номеру телефона и коду</dd>
-          <dt>Телефон входа</dt><dd id="s-phone">—</dd>
-          <dt>Этот компьютер</dt><dd id="s-remember">—</dd>
-          <dt>Сеанс начат</dt><dd id="s-at">—</dd>
-        </dl>
-        <div style="margin-top:14px">
-          <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:6px">
-            Язык интерфейса</label>
-          <div class="lang" id="lang-pick">
-            <button data-l="ru">Русский</button>
-            <button data-l="kk">Qaraqalpaqsha</button>
-          </div>
-        </div>
-        <div class="out-row">
-          <button class="btn-out" id="out">Выйти из системы</button>
-        </div>
+  <div class="side">
+    <section>
+      <h2 class="sect">Последние действия</h2>
+      <div id="acts"></div>
+    </section>
+    <section>
+      <h2 class="sect">Вход и язык</h2>
+      <div class="seg three" id="lang-pick" role="group" aria-label="Язык интерфейса">
+        <button type="button" data-l="ru">Русский</button>
+        <button type="button" data-l="uz">O‘zbekcha</button>
+        <button type="button" data-l="kk">Qaraqalpaqsha</button>
       </div>
-
-      <div class="card">
-        <h2>Последние действия</h2>
-        <div id="acts" class="acts-list">—</div>
-        <div style="font-size:11.5px;color:var(--muted);line-height:1.55;margin-top:12px">
-          Журнал пишется на сервере: открытие разбора и подпись заключения.
-          Записи не меняются и не удаляются — у медицинского инструмента
-          должно быть видно, что с картой делали и когда.
-        </div>
-      </div>
-    </div>
+      <dl class="kv2" style="margin-bottom:18px">
+        <div><dt>Телефон входа</dt><dd id="s-phone">—</dd></div>
+      </dl>
+      <button class="btn-ghost out" id="out" type="button">Выйти из системы</button>
+    </section>
   </div>
 </main>
 
@@ -264,50 +177,48 @@
       .map(w => w[0]).join("").toUpperCase() || "ВР";
   }
 
+  // Прочерк в старых профилях стоял вместо пустого поля.
+  const val = v => (v == null || v === "—") ? "" : String(v);
+
   function paint(d) {
-    $("h-name").textContent = d.name ? "Др. " + d.name : "Врач";
-    $("h-sub").innerHTML = [d.spec, d.clinic].filter(Boolean)
-      .map(x => `<div>${x.replace(/[<>&]/g, "")}</div>`).join("")
-      || "<div>специальность и клиника не заполнены</div>";
-    const chips = [];
-    if (d.years) chips.push(`<span class="chip">Стаж<b>${+d.years} лет</b></span>`);
-    if (d.lic) chips.push(`<span class="chip">Лицензия<b>${
-      String(d.lic).replace(/[<>&]/g, "")}</b></span>`);
-    if (d.langs) chips.push(`<span class="chip">Приём<b>${
-      String(d.langs).replace(/[<>&]/g, "")}</b></span>`);
-    $("h-chips").innerHTML = chips.join("");
-    /* Портрет вместо инициалов: та же картинка, что стоит у врача в
-       шапке на всех экранах (`avatar.js`). Загруженное фото её
-       перебивает — оно и есть настоящее. */
-    const src = d.photo || (window.actinaAvatar
-      ? actinaAvatar.portrait("doctor:" + (d.name || ""), { sex: d.sex }) : "");
-    const cur = $("av");
-    if (cur.tagName === "IMG") cur.outerHTML = `<span class="av-big" id="av"></span>`;
+    $("h-name").textContent = d.name || "Врач";
+    $("h-spec").textContent = val(d.spec);
+    $("h-clinic").textContent = val(d.clinic);
+    /* Портрет вместо инициалов — тот же, что в шапке (`avatar.js`).
+       Загруженное фото его перебивает. */
+    const src = window.actinaAvatar ? actinaAvatar.doctor(d) : d.photo || "";
     const av = $("av");
     av.textContent = src ? "" : initials(d.name);
-    av.style.backgroundImage = src ? `url('${src}')` : "";
-    av.style.backgroundSize = "cover";
-    av.style.backgroundPosition = "center";
-    // Строка про демонстрационный профиль гаснет, как только врач сохранил
-    // своё: после этого она была бы неправдой.
-    const dm = $("demo-note");
-    if (dm) dm.hidden = !d.demo;
+    av.style.backgroundImage = src ? `url("${src}")` : "";
+    $("demo-note").hidden = !d.demo;
   }
 
   const d = D.read();
-  for (const f of FIELDS) if (EL[f] && d[f] != null) $(EL[f]).value = d[f];
+  for (const f of FIELDS) $(EL[f]).value = val(d[f]);
   paint(d);
 
-  $("save").onclick = () => {
+  $("theme-btn").onclick = () => actinaTheme.toggle();
+  $("more").onclick = function () {
+    this.hidden = true;
+    document.querySelectorAll("[data-more]").forEach(e => { e.hidden = false; });
+  };
+
+  // Кнопка живая, только когда есть что сохранять.
+  $("form").addEventListener("input", () => {
+    $("save").disabled = false;
+    $("saved").textContent = "";
+  });
+  $("form").addEventListener("submit", ev => {
+    ev.preventDefault();
     const next = { ...D.read() };
     for (const f of FIELDS) next[f] = $(EL[f]).value.trim();
     delete next.demo;             // сохранил своё — профиль больше не демо
     D.save(next);
     paint(next);
     D.mountWho("who");
+    $("save").disabled = true;
     $("saved").textContent = "сохранено";
-    setTimeout(() => { $("saved").textContent = ""; }, 2500);
-  };
+  });
 
   /* Фото живёт в том же профиле, что и остальное, — в браузере. Ужимаем
      до 256 px: исходный снимок с телефона это 3–5 МБ, а localStorage
@@ -338,20 +249,13 @@
   /* ---- вход ---- */
   const ses = actinaAuth.read() || {};
   $("s-phone").textContent = ses.phone || "—";
-  $("s-at").textContent = ses.at
-    ? new Date(ses.at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit",
-        year: "numeric", hour: "2-digit", minute: "2-digit" })
-    : "—";
-  let remembered = false;
-  try { remembered = !!localStorage.getItem("actina_session"); } catch (e) {}
-  $("s-remember").textContent = remembered ? "запомнен" : "не запомнен";
   $("out").onclick = () => { actinaAuth.end(); location.href = "/"; };
 
   /* ---- язык ---- */
   function syncLang() {
     const cur = (window.i18n && i18n.lang) || "ru";
     document.querySelectorAll("#lang-pick button").forEach(b =>
-      b.classList.toggle("on", b.dataset.l === cur));
+      b.setAttribute("aria-pressed", String(b.dataset.l === cur)));
   }
   document.getElementById("lang-pick").addEventListener("click", ev => {
     const b = ev.target.closest("button[data-l]");
@@ -360,27 +264,40 @@
     syncLang();
   });
   syncLang();
+  if (window.i18n) i18n.onChange(syncLang);     // переключили в шапке
 
   /* ---- журнал действий ---- */
   (async () => {
     const box = $("acts");
     let rows = [];
     try {
-      const r = await fetch("/api/activity?limit=10");
+      const r = await fetch("/api/activity?limit=5");
       rows = (await r.json()).activity || [];
     } catch (e) { /* ниже покажем, что пусто */ }
     if (!rows.length) {
-      box.innerHTML = `<div class="acts-empty">Пока ничего: журнал
-        заполняется, когда открываете разбор и подписываете заключение.</div>`;
+      box.innerHTML = '<div class="empty">Пока ничего</div>';
       return;
     }
-    box.innerHTML = rows.map(a => {
-      const d = new Date(a.at);
-      const when = isNaN(d) ? "" : d.toLocaleString("ru-RU",
+    /* «Разбор открыт · Фамилия»: действие и человек — разными узлами,
+       иначе перевод не проходит из-за имени, которого нет в словаре. */
+    for (const a of rows) {
+      const [what, ...who] = String(a.text).split(" · ");
+      const row = document.createElement("div");
+      row.className = "act";
+      const left = document.createElement("div"), act = document.createElement("span");
+      act.textContent = what;
+      left.append(act);
+      if (who.length) {
+        const w = document.createElement("small");
+        w.textContent = who.join(" · ");
+        left.append(w);
+      }
+      const at = new Date(a.at), tm = document.createElement("time");
+      tm.textContent = isNaN(at) ? "" : at.toLocaleString("ru-RU",
         { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-      return `<div class="act"><time>${when}</time>
-        <div class="what">${String(a.text).replace(/[<>&]/g, "")}</div></div>`;
-    }).join("");
+      row.append(left, tm);
+      box.append(row);
+    }
   })();
 
   /* ---- счётчики работы: СЧИТАЮТСЯ, а не рисуются ---- */
@@ -408,8 +325,7 @@
       [signed, "заключений подписано"],
     ];
     box.innerHTML = tiles.map(([v, k]) =>
-      `<div class="tile"><div class="v">${rows.length ? v : "—"}</div>
-       <div class="k">${k}</div></div>`).join("");
+      `<div><b>${rows.length ? v : "—"}</b><span>${k}</span></div>`).join("");
   })();
 })();
 </script>

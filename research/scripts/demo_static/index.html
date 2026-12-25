@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Actina — разбор снимков</title>
+<script src="/theme.js"></script>
+<script src="/buddy.js" defer></script>
+<!-- Экран /2d живёт в этом же файле и на две темы ещё не переведён. -->
+<script>if (/^\/2d/.test(location.pathname)) delete document.documentElement.dataset.theme;</script>
 <link rel="stylesheet" href="/app.css">
 <!-- Проверка входа — до отрисовки: иначе на долю секунды виден
      чужой экран, а на показе это читается как сбой. -->
@@ -57,7 +61,7 @@
     display: flex; align-items: center; gap: 14px;
     padding: 18px 40px;
     border-bottom: 1px solid var(--border);
-    background: rgba(10,13,17, 0.75);
+    background: rgba(10,23,51, 0.75);
     backdrop-filter: blur(14px);
     position: sticky; top: 0; z-index: 50;
   }
@@ -252,7 +256,7 @@
   }
   .zoom-controls button {
     font-family: inherit; font-size: 13px; color: var(--text);
-    background: rgba(10,13,17,.78); border: 1px solid var(--border);
+    background: rgba(10,23,51,.78); border: 1px solid var(--border);
     border-radius: 9px; padding: 6px 11px; cursor: pointer;
     backdrop-filter: blur(6px); transition: background .15s, border-color .15s;
   }
@@ -280,7 +284,7 @@
   }
   .scan-label {
     position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
-    background: rgba(10,13,17,.85); border: 1px solid rgba(47,196,178,.4);
+    background: rgba(10,23,51,.85); border: 1px solid rgba(47,196,178,.4);
     color: var(--cyan); font-size: 13px; border-radius: 999px;
     padding: 8px 18px; display: flex; align-items: center; gap: 9px;
     backdrop-filter: blur(6px); white-space: nowrap;
@@ -438,32 +442,6 @@
   .cbct-model-opt input { accent-color: var(--cyan); width: 16px; height: 16px; }
   .cbct-model-opt span { font-size: 11.5px; color: var(--muted); }
 
-  #cbct-progress {
-    margin: 30px auto 0; max-width: 480px;
-    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
-    padding: 18px 20px;
-  }
-  .work-steps .cbct-stage { display: flex; align-items: flex-start; gap: 11px;
-                            padding: 0; font-size: 13.5px; }
-  .cbct-stage {
-    display: flex; align-items: center; gap: 11px; padding: 9px 4px;
-    font-size: 14px; color: var(--muted); transition: color .3s;
-  }
-  .cbct-stage .st-ico {
-    width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
-    border: 2px solid rgba(142,153,168,.3); display: inline-flex;
-    align-items: center; justify-content: center; font-size: 12px;
-  }
-  .cbct-stage.active { color: var(--cyan); }
-  .cbct-stage.active .st-ico {
-    border-color: rgba(47,196,178,.3); border-top-color: var(--cyan);
-    animation: spin .8s linear infinite;
-  }
-  .cbct-stage.done { color: var(--ok); }
-  .cbct-stage.done .st-ico { border-color: var(--ok); background: rgba(34,197,94,.15); }
-  .cbct-stage.done .st-ico::before { content: "✓"; }
-  .cbct-detail { font-size: 12px; color: var(--muted); min-height: 18px; }
-
   /* ---- экран обработки ---- */
   /* Пока снимок считается, страница загрузки не нужна: врач пришёл из
      карточки пациента с конкретным снимком, а не выбирать файл. */
@@ -473,49 +451,50 @@
   body.cbct-busy .examples-title,
   body.cbct-busy #cbct-examples { display: none; }
 
-  .work { max-width: 620px; margin: 18px auto 0; }
-  .work #work-patient .pbar { border-radius: 12px; border: 1px solid var(--line);
-                              margin-bottom: 12px; }
-  .work-card {
-    background: var(--panel); border: 1px solid var(--line);
-    border-radius: 14px; padding: 20px 22px;
-  }
-  .work-top { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
-  .work-top h3 { margin: 0 0 3px; font-size: 18px; font-weight: 600; }
-  .work-time { font-size: 12.5px; color: var(--muted);
-               font-variant-numeric: tabular-nums; }
-  .work-spin {
-    width: 34px; height: 34px; border-radius: 50%; flex: none;
-    border: 2px solid var(--line); border-top-color: var(--cyan);
-    animation: workspin 1s linear infinite;
-  }
+  body.cbct-busy .glow, body.cbct-busy .grid-bg, body.cbct-busy > footer { display: none; }
+  /* Шапка на время разбора — как на остальных страницах, без рамок. */
+  body.cbct-busy > header { background: var(--bg); border: 0; backdrop-filter: none; flex-wrap: nowrap; }
+  body.cbct-busy .hdr-nav { display: none; }
+  body.cbct-busy .header-right { margin-left: auto; flex-wrap: nowrap; }
+  body.cbct-busy .lang-btn, body.cbct-busy .lang-btn.on { background: none; border: 0; color: var(--dim); font-size: 12.5px; }
+  body.cbct-busy .lang-btn.on { color: var(--text); font-weight: 700; }
+  .work { min-height: calc(100dvh - 170px); padding: 16px 0; display: flex; flex-direction: column;
+          align-items: center; justify-content: center; text-align: center; }
+  .work-ring { position: relative; width: min(260px, 64vw); aspect-ratio: 1;
+               display: grid; place-items: center; margin-bottom: 30px; }
+  .work-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .work-ring circle { fill: none; stroke-width: 15; }
+  .work-ring .r0 { stroke: var(--panel-3); stroke-dasharray: 6.5 3.5; }
+  .work-ring .r1 { stroke: var(--text); }
+  /* Блик бежит по кольцу отдельным слоем: крутится готовая картинка,
+     процессор при этом не занят. */
+  .work-spin { position: absolute; inset: 0; border-radius: 50%; will-change: transform;
+    background: conic-gradient(transparent 0 72%, color-mix(in srgb, var(--text) 55%, transparent) 99%, transparent);
+    -webkit-mask: radial-gradient(closest-side, transparent 79%, #000 80% 96%, transparent 97%);
+    mask: radial-gradient(closest-side, transparent 79%, #000 80% 96%, transparent 97%);
+    animation: workspin 2.4s linear infinite; }
   @keyframes workspin { to { transform: rotate(360deg); } }
-  /* Полоса показывает ПРОЙДЕННЫЕ стадии, а не проценты: сколько осталось
-     до конца сегментации, мы не знаем, и нарисованные «68%» были бы
-     выдумкой. Мерцание — признак того, что работа идёт сейчас. */
-  .work-bar { height: 4px; border-radius: 99px; background: var(--panel-2);
-              overflow: hidden; margin-bottom: 16px; }
-  .work-bar i { display: block; height: 100%; width: 0; border-radius: 99px;
-                background: linear-gradient(90deg, var(--cyan), #1b6f8f);
-                transition: width .6s ease; animation: workpulse 1.6s infinite; }
-  @keyframes workpulse { 50% { opacity: .55; } }
-  .work-steps { list-style: none; margin: 0 0 12px; padding: 0;
-                display: flex; flex-direction: column; gap: 11px; }
-  .work-steps small { display: block; font-size: 11.5px; color: var(--muted);
-                      margin-top: 2px; }
-  .work-back { display: inline-block; margin-top: 12px; text-decoration: none; }
-  .work-while {
-    margin-top: 14px; padding: 14px 16px; border-radius: 12px;
-    border: 1px solid var(--line); background: rgba(255,255,255,.02);
-    display: flex; flex-direction: column; gap: 6px;
-    font-size: 12.5px; color: var(--muted);
-  }
-  .work-while b { color: var(--text); font-size: 12.5px; font-weight: 600;
-                  margin-bottom: 2px; }
-  .work-while span { padding-left: 14px; position: relative; }
-  .work-while span::before { content: "·"; position: absolute; left: 4px;
-                             color: var(--cyan); }
-  .cbct-error { color: #f0a3a3; font-size: 13px; padding: 10px 4px 0 35px; }
+  .work-ring span { font-size: 54px; font-weight: 700; letter-spacing: -.04em; line-height: 1;
+                    font-variant-numeric: tabular-nums; }
+  .work h3 { margin: 0 0 6px; font-size: 26px; font-weight: 700; letter-spacing: -.025em; }
+  /* Чей снимок. Остальное из полосы пациента здесь ни к чему. */
+  .work .pbar { background: none; border: 0; padding: 0; justify-content: center; font-size: 15px; }
+  .work .pbar > :not(.pb-name) { display: none; }
+  .work .pbar .pb-name { font-weight: 400; color: var(--muted); }
+  .work-steps { list-style: none; margin: 30px 0 0; padding: 0; display: flex; gap: 22px; font-size: 14px; }
+  .work-steps li { white-space: nowrap; }
+  @media (max-width: 480px) { .work-steps { gap: 14px; font-size: 13px; } }
+  .cbct-stage { color: var(--dim); transition: color .4s; }
+  .cbct-stage.done { color: var(--muted); }
+  .cbct-stage.done::before { content: "✓ "; }
+  .cbct-stage.active { color: var(--text); font-weight: 600; }
+  /* Служебная строка видна, только когда разбор сорвался. */
+  .cbct-detail:not(:has(.cbct-error)) { display: none; }
+  .work-back { margin-top: 34px; padding: 11px 22px; border-radius: 999px; background: var(--panel-2);
+               color: var(--text); text-decoration: none; font-size: 14px; }
+  .work-back:hover { background: var(--panel-3); }
+  .work.fail .work-spin { display: none; }
+  .cbct-error { color: var(--bad); font-size: 14px; padding: 14px 0 0; max-width: 46ch; display: block; }
 
   .cbct-grid {
     display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 22px;
@@ -659,14 +638,14 @@
   .rev-form textarea {
     width: 100%; min-height: 48px; resize: vertical; font: inherit;
     font-size: 12.5px; padding: 6px 8px; border-radius: 7px;
-    border: 1px solid var(--border); background: rgba(10,13,17,.6);
+    border: 1px solid var(--border); background: rgba(10,23,51,.6);
     color: var(--fg);
   }
   .rev-form .rev-row { display: flex; gap: 6px; align-items: center;
                        flex-wrap: wrap; font-size: 12px; color: var(--muted); }
   .rev-form select, .rev-form input {
     font: inherit; font-size: 12.5px; padding: 4px 7px; border-radius: 7px;
-    border: 1px solid var(--border); background: rgba(10,13,17,.6);
+    border: 1px solid var(--border); background: rgba(10,23,51,.6);
     color: var(--fg);
   }
   .rev-form input { flex: 1 1 200px; }
@@ -740,7 +719,7 @@
   .chat-form textarea {
     flex: 1 1 auto; resize: vertical; font: inherit; font-size: 13px;
     padding: 7px 9px; border-radius: 9px; border: 1px solid var(--border);
-    background: rgba(10,13,17,.6); color: var(--fg);
+    background: rgba(10,23,51,.6); color: var(--fg);
   }
   .chat-form button {
     font: inherit; font-size: 13px; padding: 7px 14px; border-radius: 9px;
@@ -948,7 +927,7 @@
                border: var(--ovl-bw, 2px) solid rgba(142,153,168,.55); border-radius: 6px; }
   .tooth-box span { position: absolute; left: 0; bottom: 100%; white-space: nowrap;
                     font: 600 13px/1 system-ui, sans-serif; color: #e2e8f0;
-                    background: rgba(10,13,17,.85); padding: 3px 5px; border-radius: 4px;
+                    background: rgba(10,23,51,.85); padding: 3px 5px; border-radius: 4px;
                     transform: scale(var(--inv, 1)); transform-origin: left bottom; }
   #img-stage.show-teeth .tooth-box { display: block; }
   .tooth-box.sel { display: block; border-color: var(--cyan);
@@ -1168,7 +1147,7 @@
   .cmain { flex: 1; min-height: 0; min-width: 0; display: flex; }
   .stage {
     position: relative; flex: 1; min-width: 0; overflow: hidden;
-    background: radial-gradient(120% 120% at 45% 20%, #18202b, #07090d);
+    background: radial-gradient(120% 120% at 45% 20%, #162b58, #060d1c);
   }
   body.case-mode #gl-wrap {
     position: absolute; inset: 0; height: auto; min-height: 0;
@@ -1229,7 +1208,7 @@
     position: absolute; left: 12px; top: 12px; z-index: 3;
     display: flex; flex-direction: column; gap: 5px;
     font-size: 11.5px; color: var(--muted);
-    background: rgba(17, 21, 27, .78); border: 1px solid var(--line);
+    background: rgba(15,32,68, .78); border: 1px solid var(--line);
     border-radius: 10px; padding: 8px 11px;
   }
   .stage-legend i {
@@ -1242,11 +1221,11 @@
   }
   body.case-mode .view-switch { margin: 0; gap: 4px; }
   body.case-mode .view-switch button {
-    background: rgba(17, 21, 27, .85); padding: 5px 11px; font-size: 12.5px;
+    background: rgba(15,32,68, .85); padding: 5px 11px; font-size: 12.5px;
   }
   .pp {
     display: flex; align-items: center; gap: 6px; user-select: none;
-    background: rgba(17, 21, 27, .85); border: 1px solid var(--line);
+    background: rgba(15,32,68, .85); border: 1px solid var(--line);
     border-radius: 8px; padding: 5px 11px; font-size: 12.5px;
     color: var(--muted); cursor: pointer;
   }
@@ -1294,7 +1273,7 @@
      экрана, и врачу не приходится искать ответ в другом месте. */
   .obj-card {
     position: absolute; left: 12px; top: 92px; z-index: 4; width: 288px;
-    background: rgba(17, 21, 27, .96); border: 1px solid var(--line);
+    background: rgba(15,32,68, .96); border: 1px solid var(--line);
     border-radius: 12px; padding: 12px 14px; font-size: 12.5px;
     line-height: 1.5; color: var(--muted);
   }
@@ -1315,7 +1294,7 @@
 
   .scn { position: absolute; left: 12px; bottom: 12px; z-index: 3; }
   .scn > button {
-    background: rgba(17, 21, 27, .85); border: 1px solid var(--line);
+    background: rgba(15,32,68, .85); border: 1px solid var(--line);
     border-radius: 8px; padding: 5px 11px; font-size: 12.5px; color: var(--muted);
   }
   .scn > button:hover { color: var(--text); border-color: var(--line-2); }
@@ -1364,7 +1343,7 @@
   .pnl .ph {
     display: flex; align-items: center; justify-content: space-between;
     padding: 9px 13px; border-bottom: 1px solid var(--line);
-    position: sticky; top: 0; background: rgba(17, 21, 27, .98); z-index: 1;
+    position: sticky; top: 0; background: rgba(15,32,68, .98); z-index: 1;
   }
   .pnl details { border-bottom: 1px solid var(--line); padding: 0 13px; }
   .pnl details:last-child { border-bottom: 0; }
@@ -1386,7 +1365,7 @@
      панели номера читались как таблица, а не как ряд зубов. */
   .mm {
     position: absolute; right: 12px; bottom: 12px; z-index: 3;
-    background: rgba(17, 21, 27, .88); border: 1px solid var(--line);
+    background: rgba(15,32,68, .88); border: 1px solid var(--line);
     border-radius: 10px; padding: 7px 8px; max-width: calc(100% - 24px);
   }
   .mm .chart { margin: 0; }
@@ -1415,12 +1394,14 @@
   }
 
 </style>
+<link rel="stylesheet" href="/viewer.css">
 </head>
 <body>
 <div class="glow glow-1"></div>
 <div class="glow glow-2"></div>
 <div class="grid-bg"></div>
 
+<script src="/i18n-uz.js"></script>
 <script src="/i18n.js"></script>
 <script src="/avatar.js"></script>
 <script src="/doctor.js"></script>
@@ -1610,50 +1591,23 @@
            ради вида значило бы рисковать работающим опросом статуса. -->
       <div id="cbct-progress" style="display:none">
         <div class="work">
+          <!-- Кольцо — 32 зуба. Загораются ПРОЙДЕННЫЕ стадии, а не проценты:
+               сколько осталось до конца, мы не знаем. -->
+          <div class="work-ring" id="work-fill" aria-hidden="true">
+            <svg viewBox="0 0 200 200"><circle class="r0" cx="100" cy="100" r="88" pathLength="320"/><circle
+              class="r1" cx="100" cy="100" r="88" pathLength="320"/></svg>
+            <i class="work-spin"></i>
+            <span id="work-elapsed">0:00</span>
+          </div>
+          <h3 id="work-title" role="status">Разбираем снимок</h3>
           <div id="work-patient"></div>
-          <div class="work-card">
-            <div class="work-top">
-              <span class="work-spin" aria-hidden="true"></span>
-              <div>
-                <h3 id="work-title">Разбираем снимок</h3>
-                <div class="work-time"><span id="work-elapsed">идёт 0:00</span>
-                  · обычно 2–4 минуты</div>
-              </div>
-            </div>
-
-            <div class="work-bar"><i id="work-fill"></i></div>
-
-            <ol class="work-steps">
-              <li class="cbct-stage" data-stage="converting">
-                <span class="st-ico"></span>
-                <span>Чтение снимка<small>DICOM-серия собирается в объём</small></span>
-              </li>
-              <li class="cbct-stage" data-stage="predicting">
-                <span class="st-ico"></span>
-                <span>Сегментация нейросетью<small>челюсти, зубы, нерв,
-                  пазухи — 48 структур</small></span>
-              </li>
-              <li class="cbct-stage" data-stage="meshing">
-                <span class="st-ico"></span>
-                <span>Построение 3D и находок<small>поверхности, измерения,
-                  черновик плана</small></span>
-              </li>
-            </ol>
-
-            <div class="cbct-detail" id="cbct-detail"></div>
-            <a class="btn-ghost sm work-back" id="work-back" href="/patients">
-              ← К пациентам</a>
-          </div>
-
-          <!-- Ожидание стоит занять делом: врач читает, ЧТО именно будет
-               посчитано, и не ждёт от разбора того, чего мы не считаем. -->
-          <div class="work-while">
-            <b>Пока считается, будет готово:</b>
-            <span>расстояние от корней до нижнечелюстного канала и до дна пазухи</span>
-            <span>уровень кости у каждого зуба — в миллиметрах и в долях корня</span>
-            <span>эндодонтический статус: пролечен канал или зуб витален</span>
-            <span>черновик плана по этапам — с основанием под каждой позицией</span>
-          </div>
+          <ol class="work-steps">
+            <li class="cbct-stage" data-stage="converting">Чтение</li>
+            <li class="cbct-stage" data-stage="predicting">Сегментация</li>
+            <li class="cbct-stage" data-stage="meshing">3D и находки</li>
+          </ol>
+          <div class="cbct-detail" id="cbct-detail"></div>
+          <a class="work-back" id="work-back" href="/patients">К пациентам</a>
         </div>
       </div>
     </section>
@@ -1669,8 +1623,21 @@
         <button class="btn-ghost sm" id="cbct-back" data-i18n>← Новый кейс</button>
         <div id="cbct-patient-bar"></div>
         <div class="ctop-sp"></div>
-        <div class="ctop-case"><span class="pulse-dot"></span><b id="cbct-case-name">—</b></div>
-        <button class="btn-ghost sm" id="cbct-share-top" data-i18n>Поделиться ссылкой</button>
+        <div class="ctop-case" hidden><b id="cbct-case-name">—</b></div>
+        <button class="btn" id="cbct-report" data-i18n>Отчёт</button>
+        <button class="icon-btn" id="cbct-share-top" type="button"
+                title="Скопировать ссылку" aria-label="Скопировать ссылку">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path class="i-link" d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>
+            <path class="i-done" d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </button>
+        <button class="icon-btn" id="theme-btn" type="button"
+                title="Сменить тему" aria-label="Сменить тему">
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            <circle cx="9" cy="9" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M9 1.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/></svg>
+        </button>
       </header>
 
       <div class="cmain">
@@ -1697,6 +1664,8 @@
                 <button data-view="right">Справа</button>
                 <button data-view="top">Сверху</button>
               </div>
+              <label class="struct-row rot-row"><input type="checkbox" id="auto-rot" checked>
+                <span data-i18n>Вращение</span></label>
               <details open>
                 <summary data-i18n>Слои</summary>
                 <div>
@@ -1747,26 +1716,15 @@
             <div id="pano-note" class="pano-note"></div>
           </div>
 
-          <!-- Легенда уровней: на сцене цветом говорит только важность. -->
-          <div class="stage-legend" id="stage-legend">
-            <span><i style="background:var(--lv-k)"></i>Критичная</span>
-            <span><i style="background:var(--lv-v)"></i>Важная</span>
-            <span><i style="background:var(--lv-n)"></i>Незначительная</span>
-          </div>
-
           <div class="stage-top">
             <div class="view-switch">
               <button id="vm-3d" class="active" data-i18n>3D-модель</button>
               <button id="vm-pano" data-i18n>Панорама (ОПТГ)</button>
             </div>
-            <label class="pp" title="Модель медленно поворачивается сама; вращать руками можно всегда">
-              <input type="checkbox" id="auto-rot" checked>
-              <span data-i18n>вращение</span>
-            </label>
           </div>
 
           <div class="scn">
-            <button id="scn-btn" aria-expanded="false" data-i18n>⚙ Сцена</button>
+            <button id="scn-btn" aria-expanded="false" title="Слои, виды и цвет"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg><span data-i18n>Сцена</span></button>
           </div>
 
           <!-- Что это за структура: ответ на клик по нерву, пазухе или
@@ -1783,11 +1741,11 @@
         <aside class="col" id="cbct-col">
           <div class="pane-tabs" id="cbct-tabs">
             <button data-pane="find" class="on"><span data-i18n>Находки</span><span class="cnt" id="cnt-find">·</span></button>
+            <button data-pane="plan"><span data-i18n>План</span><span class="cnt" id="cnt-plan">·</span></button>
             <!-- Имя ассистента из макета: у помощника есть имя, и оно не
                  «Чат». Врач говорит «спроси у Actis», а не «открой чат». -->
             <button data-pane="chat" title="Actis — помощник по этому снимку">
-              <span class="actis">✦</span> Actis<span class="cnt" id="cnt-chat">·</span></button>
-            <button data-pane="plan"><span data-i18n>План</span><span class="cnt" id="cnt-plan">·</span></button>
+              Actis<span class="cnt" id="cnt-chat">·</span></button>
             <button data-pane="tooth"><span data-i18n>Зуб</span><span class="cnt" id="cnt-tooth">·</span></button>
             <button data-pane="mpr" data-i18n>Срезы</button>
             <button data-pane="info" data-i18n>Кейс</button>
@@ -1807,12 +1765,6 @@
           <!-- Чат по кейсу. Отвечает ТОЛЬКО по находкам этого пациента:
                контекст собирает сервер, снимки и ФИО в него не попадают. -->
           <div class="cbct-pane chat-pane" id="pane-chat" hidden>
-            <!-- У помощника есть имя и роль: врач должен понимать, с кем
-                 говорит и по каким данным тот отвечает. -->
-            <div class="chat-head">
-              <span class="bot-av">A</span>
-              <span><b>Actis</b><small>помощник по этому снимку</small></span>
-            </div>
             <div id="chat-log"></div>
             <!-- Подсказки: врач не обязан догадываться, о чём спрашивать.
                  Последняя — про границы: честный помощник сам говорит, чего
@@ -1820,12 +1772,12 @@
             <div class="chat-sug" id="chat-sug"></div>
             <div class="chat-form">
               <textarea id="chat-q" rows="2"
-                placeholder="Например: почему уровень кости у 12 критичный?"></textarea>
+                placeholder="Спросите о снимке"></textarea>
               <!-- Голосовой ввод: на приёме руки врача заняты, а вопрос
                    короткий. Кнопка исчезает, если распознавания в браузере
                    нет, — неработающая кнопка хуже отсутствующей. -->
               <button id="chat-mic" class="ibtn mic" type="button"
-                      title="Продиктовать вопрос" aria-label="Продиктовать вопрос">
+                      title="Продиктовать. Запись уходит на расшифровку, имя пациента не называйте" aria-label="Продиктовать вопрос">
                 <svg class="i-mic" viewBox="0 0 24 24" width="20" height="20"
                      fill="currentColor">
                   <path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15z"/>
@@ -1843,11 +1795,7 @@
                   <path d="M20 5v6a3 3 0 0 1-3 3H5"/><path d="M9 10l-4 4 4 4"/></svg>
               </button>
             </div>
-            <div class="chat-note">Actis отвечает по находкам этого снимка и
-              плану. Чего нет в данных — скажет, что не знает. Диагноз ставит
-              врач. Голосовой ввод: звук уходит на расшифровку через наш
-              сервер, в запрос не попадает ничего, кроме самой записи — ни
-              находок, ни ФИО. Имя пациента диктовать всё равно не нужно.</div>
+            <div class="chat-note" data-i18n>Диагноз ставит врач</div>
           </div>
 
           <div class="cbct-pane" id="pane-tooth" hidden>
@@ -1887,14 +1835,13 @@
 
           <div class="cbct-pane" id="pane-info" hidden>
             <div id="cbct-info"></div>
-            <div class="share-link" id="cbct-share" data-i18n>Скопировать ссылку на этот кейс</div>
+            <!-- Чем посчитано и с какой измеренной точностью: строка с
+                 сервера, та же, что печатается в PDF. -->
+            <div class="cfoot" id="cbct-foot"></div>
+            <div class="share-link" id="cbct-share" hidden data-i18n>Скопировать ссылку на этот кейс</div>
           </div>
         </aside>
       </div>
-
-      <!-- Чем посчитано и с какой измеренной точностью. Строка приходит с
-           сервера той же функцией, что печатает её в PDF. -->
-      <footer class="cfoot" id="cbct-foot"></footer>
 
       <!-- Заключение прямо на экране. Врач показывает его пациенту, не
            уходя со снимка и не копаясь в папке «Загрузки». Внутри —
@@ -3027,7 +2974,14 @@ function workTick() {
   const el = $c("work-elapsed");
   if (!el) return;
   const sec = Math.floor((Date.now() - workStart) / 1000);
-  el.textContent = `идёт ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  el.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
+
+/* Зажечь первые `n` зубов кольца. Штрихи перечисляются явно: хвост
+   пунктира — один длинный пропуск, иначе узор пошёл бы по второму кругу. */
+function lightTeeth(ring, n) {
+  const c = ring && ring.querySelector(".r1");
+  if (c) c.style.strokeDasharray = "6.5 3.5 ".repeat(n - 1) + "6.5 400";
 }
 
 function showProgress() {
@@ -3039,7 +2993,8 @@ function showProgress() {
   // Страница загрузки прячется: пришли из карточки за конкретным снимком.
   document.body.classList.add("cbct-busy");
   const fill = $c("work-fill");
-  if (fill) fill.style.width = "6%";
+  lightTeeth(fill, 1);
+  document.querySelector(".work").classList.remove("fail");
   const title = $c("work-title");
   if (title) title.textContent = "Разбираем снимок";
   // Чей снимок считается — той же полосой, что и в самом разборе.
@@ -3052,7 +3007,7 @@ function showProgress() {
       const back = $c("work-back");
       const own = bar && bar.querySelector(".pb-back");
       if (back && own) { back.href = own.getAttribute("href");
-                         back.textContent = "← В карточку пациента"; }
+                         back.textContent = "В карточку пациента"; }
     });
   }
   clearInterval(workTimer);
@@ -3076,13 +3031,9 @@ function setStage(stage, detail) {
     el.classList.toggle("active", i === idx && stage !== "done");
   });
   $c("cbct-detail").textContent = detail || "";
-  // Полоса показывает пройденные стадии, а не проценты.
-  const fill = $c("work-fill");
-  if (fill) {
-    const n = STAGE_ORDER.length || 3;
-    fill.style.width = stage === "done" ? "100%"
-      : `${Math.max(6, Math.round((idx / n) * 100 + 6))}%`;
-  }
+  // Кольцо показывает пройденные стадии, а не проценты.
+  const n = STAGE_ORDER.length;
+  lightTeeth($c("work-fill"), stage === "done" ? 32 : Math.max(1, Math.round(idx / n * 32)));
 }
 
 function failProgress(msg) {
@@ -3092,8 +3043,7 @@ function failProgress(msg) {
   setStage("converting", "");
   const title = $c("work-title");
   if (title) title.textContent = "Снимок разобрать не удалось";
-  const spin = document.querySelector(".work-spin");
-  if (spin) spin.style.animation = "none";
+  document.querySelector(".work").classList.add("fail");
   $c("cbct-detail").innerHTML =
     `<span class="cbct-error">Ошибка: ${msg || "неизвестная"}</span>`;
 }
@@ -3164,12 +3114,12 @@ function chosenModel() {
 function caseHeader(on) {
   const top = document.querySelector("header.ctop");
   const home = document.querySelector("header .header-right");
-  const share = $c("cbct-share-top");
+  const share = $c("cbct-report");
   const lang = $c("lang-switch"), who = $c("who");
   if (!top || !home || !lang || !who) return;
   if (on) {
-    top.insertBefore(lang, share);
-    top.insertBefore(who, share);
+    top.insertBefore(lang, $c("theme-btn"));
+    top.appendChild(who);
     top.classList.add("with-who");
   } else {
     home.appendChild(lang);
@@ -3288,121 +3238,105 @@ async function loadCbctPlan(caseId) {
   }
 }
 
+/* ПЛАН — МАРШРУТ, А НЕ СПИСОК.
+   Этапы идут в клиническом порядке: ортопедия не делается до хирургии, а
+   хирургия идёт ПАРАЛЛЕЛЬНО терапии. Поэтому сверху дорожка со стрелками
+   (параллельные этапы соединены двойной чертой), а ниже один открытый
+   этап. Переход к этапу подсвечивает его зубы в 3D.
+
+   Первым стоит проверка находок: отклонённая врачом в план не идёт, и до
+   отметок план остаётся черновиком. */
+let planStep = "", planCase = "";
 function renderCbctPlan(plan) {
   const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  const stages = (plan.stages || []).filter(st => (st.procedures || []).length);
-  const rows = stages.reduce((n, st) => n + st.procedures.length, 0);
-  const teeth = new Set();
-  for (const st of stages) for (const pr of st.procedures)
-    for (const t of (pr.teeth || [])) teeth.add(t);
+  const all = plan.stages || [];
+  const rows = all.reduce((n, st) => n + (st.procedures || []).length, 0);
+  $c("cnt-plan").textContent = rows || "0";
+  const box = $c("cbct-plan"), rv = plan.review || {};
+  const steps = [];
+  if (rv.total) steps.push({ key: "review", label: "Проверка находок", rv });
+  if (rows) for (const st of all) steps.push({ ...st, procs: st.procedures || [],
+    par: /параллельно/i.test(st.note || "") });
 
-  /* ПЛАН — МАРШРУТ, А НЕ СПИСОК.
-     Этапы идут в клиническом порядке, и порядок этот не формальный:
-     ортопедия не делается до хирургии, а хирургия идёт ПАРАЛЛЕЛЬНО
-     терапии, а не после неё. Плоский список этого не показывал — врач
-     читал его как перечень услуг и сам держал порядок в голове. */
-  let html = "";
-
-  // Сводка одной строкой. Числа только те, что мы считаем: визитов и
-  // общего срока у нас нет, и выдумывать «около 10 визитов» нельзя —
-  // по этой цифре пациент планирует отпуск.
-  html += `<div class="plan-top">
-      <span class="plan-chip acc">Позиций: ${rows}</span>
-      <span class="plan-chip">Этапов: ${stages.length}</span>
-      ${teeth.size ? `<span class="plan-chip">Зубов затронуто: ${teeth.size}</span>` : ""}
-    </div>`;
-
-  if (plan.draft) {
-    html += `<div class="find-draft">Черновик: правила и пороги врачом не
-       подтверждены. Это материал для приёма, а не план лечения.</div>`;
+  let nd = "";
+  if (plan.not_determined && plan.not_determined.length) {
+    nd = `<details class="plan-nd"><summary class="plan-nd-h">По этим данным не определяется</summary>`
+      + plan.not_determined.map(([what, need]) => `<div class="plan-nd-row"><b>${esc(what)}</b>
+          <span>${esc(need)}</span></div>`).join("") + `</details>`;
   }
+  const draft = plan.draft ? `<span class="draft-pill" title="Правила и пороги врачом не подтверждены. Это материал для приёма, а не план лечения.">Черновик</span>` : "";
+  const none = rows ? "" : `<div class="find-empty">Показаний к лечению по этому снимку не найдено</div>`;
+  box.innerHTML = `${draft}${none}
+    <div class="pw"${steps.length ? "" : " hidden"}><div class="pw-track"></div><div class="pw-body"></div></div>${nd}`;
 
-  /* ШАГ НОЛЬ — ПРОВЕРКА НАХОДОК. План собран из находок, а находка до
-     отметки врача это черновик: отклонённая в план не идёт. Поэтому
-     разбор стоит ПЕРВЫМ шагом маршрута, а не отдельной вкладкой — иначе
-     план читается как готовый документ, которым он ещё не является. */
-  const rv = plan.review || {};
-  if (rv.total) {
-    const left = (rv.total || 0) - (rv.reviewed || 0);
-    html += `<div class="plan-step${left ? "" : " done"}">
-        <span class="plan-num">${left ? "0" : "✓"}</span>
-        <div class="plan-step-b">
-          <div class="plan-step-h">Проверка находок врачом
-            <b>${rv.reviewed || 0} из ${rv.total}</b></div>
-          <div class="plan-note">${left
-            ? `осталось разобрать: ${left}; отклонённые в план не пойдут`
-            : "разобрано полностью — отчёт можно собирать"}</div>
-        </div></div>
-      <div class="plan-arrow"></div>`;
-  }
+  if (planCase !== curCase) { planCase = curCase; planStep = ""; }
+  if (!steps.some(s => s.key === planStep))
+    planStep = (steps.find(s => s.procs && s.procs.length) || steps[0] || {}).key;
+  const at = () => steps.findIndex(s => s.key === planStep);
+  const done = s => s.rv && s.rv.reviewed >= s.rv.total;
+  const mark = s => s.rv ? `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+      stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.500 4.500L19 7.500"/></svg>` : s.num;
 
-  const stageHtml = st => {
-    let h = `<div class="plan-stage">
-        <div class="plan-stage-h"><span class="plan-num">${st.num}</span>
-          <b>${esc(st.label)}</b><span class="plan-when">${esc(st.note || "")}</span></div>`;
-    st.procedures.forEach((pr, i) => {
-      // Доверие показываем только когда оно НЕ высокое: «доверие:
-      // высокое» у каждой строки превращается в фон, который перестают
-      // читать, и тогда пометка на слабой позиции тоже не видна.
-      const conf = pr.confidence === "high" ? ""
-        : `<span class="find-conf">доверие: ${
-            pr.confidence === "medium" ? "среднее" : "низкое"}</span>`;
-      if (i) h += `<div class="plan-arrow sm"></div>`;
-      h += `<div class="plan-proc">
-          <div class="plan-proc-h"><b>${esc(pr.name)}</b>${
-            pr.count > 1 ? `<span class="plan-x">×${pr.count}</span>` : ""}${conf}</div>
-          <div class="plan-why">${esc(pr.why)}</div>
-          ${pr.teeth && pr.teeth.length
-            ? `<div class="plan-teeth">${pr.teeth.map(t =>
-                `<span class="find-tooth" data-tooth="${t}">${t}</span>`).join("")}</div>`
-            : ""}
-          ${pr.note ? `<div class="plan-warn">! ${esc(pr.note)}</div>` : ""}
-        </div>`;
-    });
-    return h + `</div>`;
+  const track = box.querySelector(".pw-track"), body = box.querySelector(".pw-body");
+  track.innerHTML = steps.map((s, i) => `${i ? `<i class="pw-l${s.par ? " par" : ""}"></i>` : ""}
+    <button type="button" data-i="${i}" title="${esc(s.label)}" aria-label="${esc(s.label)}"
+      class="${s.rv || s.procs.length ? "" : "nil"}">${mark(s)}</button>`).join("");
+
+  const bodyHtml = s => {
+    if (s.rv) return `<div class="pw-big">${s.rv.reviewed || 0}<small> / ${s.rv.total}</small></div>
+      <div class="pw-bar"><i style="width:${100 * (s.rv.reviewed || 0) / s.rv.total}%"></i></div>
+      <button type="button" class="pw-go">${done(s) ? "Открыть находки" : "Продолжить проверку"}</button>`;
+    if (!s.procs.length) return `<p class="pw-nil">По этому снимку показаний нет</p>`;
+    return s.procs.map(pr => `<div class="pw-proc">
+        <b>${esc(pr.name)}</b>
+        ${pr.teeth && pr.teeth.length ? `<div class="plan-teeth">${pr.teeth.map(t =>
+          `<button type="button" class="find-tooth" data-tooth="${t}">${t}</button>`).join("")}</div>` : ""}
+        <p>${esc(pr.why)}</p>${pr.note ? `<p>${esc(pr.note)}</p>` : ""}
+        ${pr.confidence === "high" ? "" : `<small>${
+          pr.confidence === "medium" ? "доверие: среднее" : "доверие: низкое"}</small>`}
+      </div>`).join("");
   };
 
-  /* Параллельные этапы берём В СКОБКУ. «Параллельно этапу 1» строкой
-     мелким шрифтом читается как примечание, и врач всё равно планирует
-     их по очереди — а это лишний месяц для пациента. */
-  let i = 0;
-  while (i < stages.length) {
-    const par = /параллельно/i.test(stages[i + 1]?.note || "");
-    if (par) {
-      html += `<div class="plan-par"><div class="plan-par-l">параллельно</div>`
-            + stageHtml(stages[i]) + stageHtml(stages[i + 1]) + `</div>`;
-      i += 2;
-    } else {
-      html += stageHtml(stages[i]);
-      i += 1;
-    }
-    if (i < stages.length) html += `<div class="plan-arrow"></div>`;
-  }
-
-  if (!stages.length) {
-    html += `<div class="find-empty">Показаний к лечению по этому снимку
-             не найдено</div>`;
-  }
-
-  if (plan.not_determined && plan.not_determined.length) {
-    html += `<div class="plan-nd"><div class="plan-nd-h">По этим данным не
-             определяется</div>`;
-    for (const [what, need] of plan.not_determined)
-      html += `<div class="plan-nd-row"><b>${esc(what)}</b>
-               <span>${esc(need)}</span></div>`;
-    html += `</div>`;
-  }
-
-  $c("cbct-plan").innerHTML = html;
-  $c("cnt-plan").textContent = rows || "0";
-  // Номер зуба в плане ведёт туда же, куда в ленте находок: к зубу.
-  $c("cbct-plan").querySelectorAll(".find-tooth[data-tooth]").forEach(el => {
-    el.addEventListener("click", () => {
-      const t = +el.dataset.tooth;
-      focusTooth(t);
-      openToothCard(t);
+  function show(i, dir) {
+    const s = steps[i], prev = steps[i - 1], next = steps[i + 1];
+    planStep = s.key;
+    track.querySelectorAll("button").forEach((b, k) => {
+      b.classList.toggle("on", k === i);
+      b.setAttribute("aria-current", k === i ? "step" : "false");
     });
+    track.querySelectorAll(".pw-l").forEach((l, k) => l.classList.toggle("full", k < i));
+    body.innerHTML = `<div class="pw-card${dir ? (dir > 0 ? " fwd" : " bwd") : ""}">
+        <h3>${esc(s.label)}</h3>${s.note ? `<p class="pw-note">${esc(s.note)}</p>` : ""}
+        ${bodyHtml(s)}</div>
+      <div class="pw-nav">
+        <button type="button" class="pw-prev" aria-label="Предыдущий этап"${prev ? "" : " disabled"}>←</button>
+        ${next ? `<button type="button" class="pw-next"><span>${esc(next.label)}</span> →</button>` : ""}</div>`;
+    body.querySelector(".pw-prev").onclick = () => step(-1);
+    if (next) body.querySelector(".pw-next").onclick = () => step(1);
+    const go = body.querySelector(".pw-go");
+    if (go) go.onclick = () => selectCbctPane("find");
+    // Номер зуба в плане ведёт туда же, куда в ленте находок: к зубу.
+    body.querySelectorAll(".find-tooth[data-tooth]").forEach(el => {
+      el.onclick = () => { focusTooth(+el.dataset.tooth); openToothCard(+el.dataset.tooth); };
+    });
+    if (dir) {
+      const teeth = (s.procs || []).flatMap(p => p.teeth || []);
+      if (teeth.length) focusTeeth(teeth);
+    }
+  }
+  function step(d) { const i = at() + d; if (steps[i]) show(i, d); }
+  track.querySelectorAll("button").forEach(b => {
+    b.onclick = () => { const i = +b.dataset.i; if (i !== at()) show(i, i - at()); };
   });
+  let x0 = null, y0 = 0;                       // на телефоне этапы листаются пальцем
+  body.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  body.addEventListener("touchend", e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  if (steps.length) show(at(), 0);
   renderSignBox(plan.review);
 }
 
@@ -3508,13 +3442,15 @@ function showFinding(key) {
   if (f && f.tooth) focusTooth(f.tooth);
   // Подсвечиваем строку: в ленте из сорока находок иначе не найти, какую
   // именно имел в виду ответ.
-  const el = [...document.querySelectorAll("#cbct-findings .find-rev")]
+  const row = [...document.querySelectorAll("#cbct-findings .find-item")]
     .find(x => x.dataset.key === key);
-  if (el) {
-    const row = el.parentElement;
+  if (row) {
+    const d = row.closest("details");
+    if (d) d.open = true;
+    toggleFind(row, true);
     row.scrollIntoView({ block: "center" });
-    row.style.outline = "2px solid #2fc4b2";
-    setTimeout(() => { row.style.outline = ""; }, 2000);
+    row.classList.add("flash");
+    setTimeout(() => row.classList.remove("flash"), 2000);
   }
 }
 
@@ -3534,7 +3470,8 @@ async function chatAsk(question, { echo = true } = {}) {
     if (!r.ok) throw new Error(d.error || `ошибка ${r.status}`);
     chatAdd("Actis", d.answer || "—", d.used);
   } catch (e) {
-    chatAdd("Actis недоступен", String(e.message || e), null, "err");
+    console.warn("Actis:", e);   // причина (ключ, лимит) — не для врача
+    chatAdd("Actis недоступен", "Попробуйте позже", null, "err");
   } finally {
     done();
     sent.disabled = false;
@@ -3558,7 +3495,8 @@ async function chatSummary(caseId) {
     chatAdd("Actis", d.answer || "—", d.used);
     $c("cnt-chat").textContent = "1";
   } catch (e) {
-    chatAdd("Actis недоступен", String(e.message || e), null, "err");
+    console.warn("Actis:", e);   // причина (ключ, лимит) — не для врача
+    chatAdd("Actis недоступен", "Попробуйте позже", null, "err");
     $c("cnt-chat").textContent = "—";
   }
 }
@@ -3588,33 +3526,14 @@ function lvOrder(f) {
 function progressHtml(rv) {
   if (!rv || !rv.total) return "";
   const pct = Math.round(100 * (rv.reviewed || 0) / rv.total);
-  const ready = rv.report_ready;
-  const url = k => `/api/cbct/report/${encodeURIComponent(curCase)}?kind=${k}`
-                 + (ready ? "" : "&force=1");
-  const hint = ready ? "" : ` title="Находки разобраны не все — в отчёт пойдёт`
-                          + ` то, что посчитано"`;
+  // «Черновик» обязан быть на виду: находки не подтверждены врачом. Полная
+  // оговорка — в подсказке, на экране хватает слова.
   return `<div class="rev-progress">
-    <div>Разобрано <b>${rv.reviewed || 0}</b> из <b>${rv.total}</b></div>
+    <span class="draft-pill" title="Пороги ещё не подтверждены врачом. Не является назначением — только материал для приёма.">Черновик</span>
+    <span class="rev-n"><span>Разобрано</span> <b>${rv.reviewed || 0} / ${rv.total}</b></span>
     <div class="rev-bar"><i style="width:${pct}%"></i></div>
-    <div class="rev-pdf">
-      <a class="pdf-btn" href="${url("doctor")}"${hint}
-         target="_blank" rel="noopener">PDF врачу</a>
-      <a class="pdf-btn" href="${url("patient")}"${hint}
-         target="_blank" rel="noopener">PDF пациенту</a>
-    </div>
   </div>`;
 }
-
-/* Кнопки отчёта открывают окно, а не скачивают файл. Делегируем: лента
-   находок перерисовывается при каждой отметке врача, и обработчики на
-   самих кнопках пришлось бы навешивать заново. */
-document.addEventListener("click", ev => {
-  const a = ev.target.closest && ev.target.closest(".pdf-btn");
-  if (!a || a.getAttribute("aria-disabled") === "true") return;
-  const kind = a.href.includes("kind=patient") ? "patient" : "doctor";
-  ev.preventDefault();
-  openReport(kind);
-});
 
 function renderSignBox(review) {
   const box = $c("cbct-sign");
@@ -3625,9 +3544,7 @@ function renderSignBox(review) {
   // Подпись стоит под КОНКРЕТНОЙ версией правил. Если правила с тех пор
   // менялись, врач должен это увидеть, а не считать план подписанным.
   const stale = s && s.findings_version !== review.findings_version;
-  let html = `<div class="sign-stat">Проверено врачом:
-    ${review.confirmed} подтверждено, ${review.rejected} отклонено
-    из ${review.total} находок</div>`;
+  let html = "";
   if (s) {
     html += `<div class="sign-done">Подписал: <b>${esc(s.by)}</b> ·
       ${esc(String(s.at).replace("T", " "))}
@@ -3644,8 +3561,7 @@ function renderSignBox(review) {
       <input id="sign-note" placeholder="комментарий (необязательно)">
       <button id="sign-btn">${s && !stale ? "Подписать заново" : "Подписать"}</button>
     </div>
-    <div class="sign-warn">Это отметка в демо, а не электронная подпись:
-      входа по учётной записи здесь нет, имя вводится вручную.</div>`;
+    <div class="sign-warn">Отметка, а не электронная подпись</div>`;
   box.innerHTML = html;
   $c("sign-btn").onclick = async () => {
     const by = $c("sign-by").value.trim();
@@ -3697,25 +3613,67 @@ function scannerRow(info) {
     <div class="sup-note">Стороны подтверждены (${how})${sd.by ? " · " + sd.by : ""}</div></div>`;
 }
 
+/* КЕЙС: сводка снимка. Сверху то, что спрашивает врач (сколько зубов,
+   сколько находок, что разобрано), ниже зубы по типам, что ещё видно на
+   снимке, и только потом технические данные. Рисуется дважды: сразу и
+   когда придут находки. */
 function renderCbctInfo(info) {
-  const [D, H, W] = info.shape;
-  const [sz, sy, sx] = info.spacing;
-  $c("cbct-info").innerHTML = `
-    <div class="info-row">Размер объёма: <b>${W}×${H}×${D}</b> вокселей</div>
-    <div class="info-row">Размер вокселя: <b>${sx}×${sy}×${sz}</b> мм</div>
-    <div class="info-row">Модель: <b>${info.model_label}</b></div>
-    ${scannerRow(info)}
-    <div class="info-row">Нижний альвеолярный нерв:<br>
-      <span class="nerve-badge ${info.nerve_left ? "on" : "off"}">слева ${info.nerve_left ? "найден" : "—"}</span>
-      <span class="nerve-badge ${info.nerve_right ? "on" : "off"}">справа ${info.nerve_right ? "найден" : "—"}</span>
-    </div>
-    <div class="info-row">Зубы по FDI (${info.teeth_present.length}):</div>
-    <div class="fdi-chips">${info.teeth_present.map(t =>
-      `<span class="fdi-chip">${t}</span>`).join("")}</div>`;
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const [D, H, W] = info.shape, [sz, sy, sx] = info.spacing;
+  const cm = (n, mm) => (n * mm / 10).toFixed(1).replace(".", ",");
+  const have = new Set(info.teeth_present || []);
+  const fd = cbctFindings && cbctFindings.case_id === curCase ? cbctFindings : null;
+  const fs = fd ? fd.findings || [] : [], rv = (fd && fd.review) || {};
+  const live = fs.filter(f => f.review !== "rejected");
+  const num = (n, label) => `<div><b>${n}</b><span>${label}</span></div>`;
+  const row = (k, v) => `<div class="ci-row"><span>${k}</span><b>${v}</b></div>`;
+
+  let html = `<div class="ci-n">${num(have.size, "Зубы")}${fd ? num(live.length, "Находки")
+    + num(rv.reviewed || 0, "Проверено") + num((fd.quality || []).length, "Проверить вручную") : ""}</div>`;
+
+  if (live.length) {
+    const lv = (fd.levels || []).map(l => ({ ...l, n: live.filter(f => f.level && f.level.key === l.key).length }))
+      .filter(l => l.n);
+    html += `<h3>Важность находок</h3><div class="ci-bar">${lv.map(l =>
+        `<i style="flex:${l.n};background:${l.color}"></i>`).join("")}</div>
+      ${lv.map(l => `<div class="ci-row"><span><i style="background:${l.color}"></i><span>${esc(l.label)}</span></span><b>${l.n}</b></div>`).join("")}`;
+  }
+
+  if (window.toothTypes) {
+    html += `<h3>Зубы по типам</h3>` + toothTypes.TYPES.map(ty => {
+      const ids = [1, 2, 3, 4].flatMap(q => ty.pos.map(p => q * 10 + p));
+      const no = ids.filter(t => !have.has(t));
+      return `<div class="ci-type"><span>${ty.label}</span>
+        <span class="ci-pips">${ids.map(t => `<button type="button" data-tooth="${t}" title="${t}" aria-label="${t}"
+          ${have.has(t) ? `style="background:${ty.color}"` : "disabled"}></button>`).join("")}</span>
+        <b>${ids.length - no.length} / ${ids.length}</b>
+        ${no.length ? `<small><span>Нет на снимке:</span> ${no.join(", ")}</small>` : ""}</div>`;
+    }).join("");
+  }
+
+  const seen = (info.groups || []).filter(g => g.voxel_count > 0
+    && !["teeth", "mandible", "maxilla", "nerve"].includes(g.group));
+  const side = v => v ? "найден" : "не найден";
+  html += `<h3>Что ещё видно</h3>${row("Нижнечелюстной канал слева", side(info.nerve_left))}
+    ${row("Нижнечелюстной канал справа", side(info.nerve_right))}
+    <div class="ci-chips">${seen.map(g => `<span>${esc(g.label_ru)}</span>`).join("")}</div>`;
+  const bone = fd && (fd.quality || []).find(q => q.code === "bone_not_measured");
+  if (bone && bone.teeth && bone.teeth.length)
+    html += `<div class="ci-row wrap"><span>Уровень кости не измерен</span><b>${bone.teeth.join(", ")}</b></div>`;
+
+  html += `<h3>Снимок</h3>${row("Поле съёмки", `${cm(W, sx)} × ${cm(H, sy)} × ${cm(D, sz)} <span>см</span>`)}
+    ${row("Размер вокселя", `${String(sx).replace(".", ",")} мм`)}
+    ${row("Размер объёма", `${W} × ${H} × ${D}`)}
+    ${row("Модель", esc(info.model_label))}${scannerRow(info)}`;
+  $c("cbct-info").innerHTML = html;
+  $c("cbct-info").querySelectorAll(".ci-pips button:not([disabled])").forEach(b => {
+    b.onclick = () => focusTooth(+b.dataset.tooth);
+  });
 }
 
 /* ================= находки и маршрут ================= */
-let hlMesh = null, hlEmissive = null;
+let hlMesh = null;
+const hlSet = new Set();        // все зубы, которые сейчас мигают
 /* Кость приглушается, когда врач выбрал зуб.
 
    Приём из макета, и он решает настоящую задачу приёма: врач показывает
@@ -3725,7 +3683,10 @@ let hlMesh = null, hlEmissive = null;
 let boneDimmed = false;
 const BONE_DIM = 0.10;
 function boneOpacity() {
-  const v = +$c("opacity-slider").value / 100;
+  let v = +$c("opacity-slider").value / 100;
+  // На белом тёмная кость красит зубы вдвое сильнее, чем на чёрном светлая:
+  // в светлой теме она тоньше. Полная непрозрачность остаётся полной.
+  if (v < 1 && document.documentElement.dataset.theme === "light") v *= 0.6;
   return boneDimmed ? Math.min(v, BONE_DIM) : v;
 }
 function dimBone(on) {
@@ -3745,6 +3706,7 @@ async function loadFindings(caseId) {
     if (!res.ok) throw new Error(res.status);
     cbctFindings = await res.json();
     renderFindings(cbctFindings);
+    if (curInfo) renderCbctInfo(curInfo);
     drawPanoMarks();          // если панорама уже открыта — обновить маркеры
   } catch (e) {
     // Причину в консоль: сюда попадает и отказ сервера, и ошибка отрисовки,
@@ -3794,19 +3756,13 @@ const TOOTH_PATH = "M10 4.5C8 3 5 2.5 3.5 5.5C2.5 8 3.5 11 4.5 14C5.5 17 5 22"
   + " 10 4.5Z";
 const TOOTH_SVG = `<svg class="chart-ic" viewBox="0 1 20 28"
    preserveAspectRatio="none" aria-hidden="true"><path d="${TOOTH_PATH}"/></svg>`;
-/* Значки на зубе: код находки -> цвет точки. Справочник ОБЩИЙ с
-   заставкой (`finding-marks.js`): две копии разошлись бы при первой же
-   правке, и один и тот же тип находки оказался бы разного цвета на
-   первом экране и в разборе. */
-const CHART_MARKS = (window.findingMarks || {}).MARKS || [];
-
 function renderChart(data) {
   const box = $c("tooth-chart");
   if (!box) return;
   const present = new Set(data.teeth_present || []);
   const all = [...(data.findings || []), ...(data.quality || [])];
   const rank = { alert: 3, warning: 2, info: 1 };
-  const sev = {}, codes = {};
+  const sev = {};
   for (const f of all) {
     if (f.review === "rejected") continue;      // врач отклонил — не подсвечиваем
     // Уровень с сервера: если врач поднял находку до критичной, зуб на
@@ -3814,7 +3770,6 @@ function renderChart(data) {
     const lk = (f.level && f.level.key) || f.severity;
     for (const t of (f.tooth ? [f.tooth] : (f.teeth || []))) {
       if ((rank[lk] || 0) > (rank[sev[t]] || 0)) sev[t] = lk;
-      (codes[t] = codes[t] || new Set()).add(f.code);
     }
   }
   let html = `<div class="chart">`;
@@ -3831,33 +3786,18 @@ function renderChart(data) {
         const has = present.has(d);
         const cls = [has ? "present" : "missing", sev[d] || "",
                      d === curTooth ? "sel" : ""].join(" ");
-        const seen = new Set();
-        const dots = CHART_MARKS
-          .filter(([code]) => codes[d] && codes[d].has(code))
-          .filter(([, color]) => !seen.has(color) && seen.add(color))
-          .map(([, color]) => `<span class="chart-dot"
-                 style="background:${color}"></span>`).join("");
         // Нижний ряд: силуэт сверху, номер под ним — как стоит зуб.
         const low = t >= 31 && t <= 48;
         const num = `<span class="chart-n">${t}</span>`;
         html += `<button class="chart-t ${cls}${low ? " low" : ""}"
                    data-tooth="${d}"
                    title="Зуб ${t}${has ? "" : " — отсутствует"}">
-                   ${low ? TOOTH_SVG + num : num + TOOTH_SVG}
-                   <span class="chart-dots">${dots}</span></button>`;
+                   ${low ? TOOTH_SVG + num : num + TOOTH_SVG}</button>`;
       }
     });
     html += `</div>`;
   }
-  const seen = new Set();
-  html += `<div class="chart-legend">`;
-  for (const [, color, label] of CHART_MARKS) {
-    if (seen.has(label)) continue;
-    seen.add(label);
-    html += `<span><i style="background:${color}"></i>${label}</span>`;
-  }
-  html += `<span><i style="background:#475569"></i>пунктир — зуб отсутствует</span>`;
-  html += `</div></div>`;
+  html += `</div>`;
   box.innerHTML = html;
   box.querySelectorAll(".chart-t").forEach(b => {
     b.onclick = () => {
@@ -3889,113 +3829,149 @@ function renderFindings(data) {
   // и не должен переезжать вместе с лентой при перерисовке находок.
   $c("find-progress").innerHTML = progressHtml(data.review);
   let html = "";
-  html += data.draft
-    ? `<div class="find-draft">Черновик: пороги ещё не подтверждены врачом.
-       Не является назначением — только материал для приёма.</div>` : "";
-
   for (const r of data.routes) {
-    const items = byRoute[r.key];
-    if (!items) continue;
+    const items = mergeSame(byRoute[r.key] || []);
+    if (!items.length) continue;
     // Сортировка по УРОВНЮ с сервера, а не по severity: врач мог поднять
     // находку до критичной, и она обязана уехать наверх списка вместе с
     // цветом — иначе в ленте она остаётся там, где её поставила машина.
-    items.sort((a, b) => (lvOrder(a) - lvOrder(b))
-                         || (a.tooth || 0) - (b.tooth || 0));
-    html += `<div class="find-group">
-      <div class="find-group-h"><span class="find-order">${r.order}</span>${r.label}</div>`;
-    for (const f of items) {
-      const lv = f.level || {};
-      const cls = r.key === "review" ? "review" : (lv.key || "info");
-      // Уровень и надёжность — словом, с сервера. Процента уверенности нет
-      // и не будет: вероятности у находки не существует, она посчитана
-      // геометрией (см. cbct_findings._basis).
-      const level = lv.label
-        ? `<span class="find-level${f.level_by_doctor ? " by-doctor" : ""}"
-                 style="background:${lv.color}"
-                 title="${lv.meaning || ""}">${lv.short || lv.label}</span>` : "";
-      const trust = (f.trust && f.trust.key !== "high")
-        ? `<span class="find-conf" title="${f.trust.note || ""}">надёжность: ${f.trust.label}</span>` : "";
-      // Находка относится либо к одному зубу (tooth), либо к списку (teeth) —
-      // список дают пародонт и эндодонтия. Значок кликабелен в обоих случаях:
-      // он для того и нужен, чтобы подвести камеру к зубу.
-      const rv = f.review || "";
-      const many = !f.tooth && Array.isArray(f.teeth) && f.teeth.length;
-      const badge = f.tooth
-        ? `<span class="find-tooth" data-tooth="${f.tooth}">${f.tooth}</span>`
-        : many
-          ? `<span class="find-teeth">${f.teeth.map(t =>
-              `<span class="find-tooth" data-tooth="${t}">${t}</span>`).join("")}</span>`
-          : `<span class="find-tooth" style="background:none;color:#64748b">—</span>`;
-      /* НАЗВАНИЕ ОТДЕЛЬНО ОТ ОПИСАНИЯ.
-         Строка «Уровень кости выше нормы: 13 дистально 7.1 мм (33% корня),
-         13 мезиально 6.6 мм…» читается плохо: глаз ищет, о чём находка, и
-         натыкается на миллиметры. Делит сервер (`_split_title`), здесь
-         только показываем; если названия нет — печатаем текст как есть. */
-      const title = f.title || "";
-      const detail = f.detail || f.text || "";
-      html += `<div class="find-item ${cls} ${rv}${f.tooth ? " clickable" : ""}"
-                    ${f.tooth ? `data-tooth="${f.tooth}"` : ""}>
-        ${badge}
-        <div>${title ? `<div class="find-title">${level}${title}</div>
-               <div class="find-text">${detail}</div>`
-                     : `<div>${level}${detail}</div>`}
-        ${f.action ? `<div class="find-action">→ ${f.action}</div>` : ""}
-        ${f.text_by_doctor && f.text_ai
-            ? `<div class="find-meta">формулировка ИИ: ${f.text_ai}</div>` : ""}
-        ${basisHtml(f, false, trust)}
-        ${f.comment ? `<div class="find-note">врач: ${f.comment}</div>` : ""}
-        <div class="rev-slot"></div></div>
-        <div class="find-rev" data-key="${f.key || ""}">
-          <button class="rv-ok${rv === "confirmed" ? " on" : ""}"
-                  title="Подтвердить находку">✓</button>
-          <button class="rv-no${rv === "rejected" ? " on" : ""}"
-                  title="Отклонить — в план не пойдёт">✗</button>
-        </div>
-      </div>`;
-    }
-    html += `</div>`;
+    items.sort((a, b) => (lvOrder(a.f) - lvOrder(b.f))
+                         || (a.f.tooth || 0) - (b.f.tooth || 0));
+    const rows = items.map(({ f, n }) => findRow(f, { n, review: true })).join("");
+    // Ручная проверка — это сбои маски, а не находки о пациенте. Она
+    // свёрнута, но с числом: пропасть молча ей нельзя.
+    html += r.key === "review"
+      ? `<details class="find-group"${openFinds.has("#review") ? " open" : ""}>
+           <summary class="find-group-h"><span>${r.label}</span><b>${items.length}</b></summary>
+           ${rows}</details>`
+      : `<div class="find-group"><div class="find-group-h"><span>${r.label}</span></div>${rows}</div>`;
   }
   box.innerHTML = html;
   $c("cnt-find").textContent = all.length || "0";
+  const rg = box.querySelector("details.find-group");
+  if (rg) rg.ontoggle = () => {
+    openFinds[rg.open ? "add" : "delete"]("#review");
+  };
+  wireFindRows(box);
+}
 
-  box.querySelectorAll(".find-item.clickable").forEach(el => {
-    el.addEventListener("click", () => focusTooth(+el.dataset.tooth));
+/* ================= строка находки =================
+   На экране одна строка: цвет уровня и что нашли. Всё, что это
+   доказывает, — миллиметры, основание, действие, кнопки врача —
+   раскрывается по клику. Лента из сорока абзацев не читалась вовсе. */
+const openFinds = new Set();        // раскрытое переживает перерисовку ленты
+
+/* Одинаковые находки одного зуба сервер отдаёт под ОДНИМ ключом (шесть
+   кусков одной коронки), и отметка врача ложится на все сразу. Шесть
+   одинаковых строк с общей отметкой — это одна строка и «×6». */
+function mergeSame(list) {
+  const seen = new Map();
+  for (const f of list) {
+    const k = f.key || f.text;
+    if (seen.has(k)) seen.get(k).n++;
+    else seen.set(k, { f, n: 1 });
+  }
+  return [...seen.values()];
+}
+
+/** Название и подробности. Не разделил сервер — число в скобках в конце
+    строки уходит в подробности: «близко к каналу (1.6 мм)». */
+function splitFinding(f) {
+  if (f.title) return [f.title, f.detail || ""];
+  const m = /^(.*\S)\s*\(([^()]*)\)\.?$/.exec(f.text || "");
+  return m ? [m[1], m[2]] : [f.text || "", ""];
+}
+
+function findRow(f, { n = 1, review = false, open = false } = {}) {
+  const lv = f.level || {};
+  const rv = f.review || "";
+  const teeth = toothList(f);
+  const [title, detail] = splitFinding(f);
+  // Номер уже назван в заголовке — второй раз не печатаем.
+  const extra = teeth.filter(t => !new RegExp(`(^|\\D)${t}(\\D|$)`).test(title));
+  open = open || openFinds.has(f.key);
+  const trust = (f.trust && f.trust.key !== "high")
+    ? `<div class="fi-trust" title="${f.trust.note || ""}">надёжность: ${f.trust.label}</div>` : "";
+  return `<div class="find-item ${rv}${open ? " open" : ""}" data-key="${escHtml(f.key || "")}"
+               data-focus="${teeth[0] || ""}">
+    <button class="fi-head" type="button" aria-expanded="${open}">
+      <i class="fi-dot" style="background:${lv.color || "var(--lv-n)"}" title="${lv.label || ""}"></i>
+      <span class="fi-title">${escHtml(title)}${n > 1 ? ` <em>×${n}</em>` : ""}</span>
+      ${extra.length ? `<span class="fi-teeth">${extra.length > 4
+        ? extra.slice(0, 3).join(", ") + "…" : extra.join(", ")}</span>` : ""}
+      ${rv === "confirmed" ? `<span class="fi-ok" title="Подтверждена врачом">✓</span>` : ""}
+    </button>
+    <div class="fi-body">
+      ${lv.label ? `<div class="fi-lv">${lv.label}${f.level_by_doctor ? " · врач" : ""}</div>` : ""}
+      ${detail ? `<div class="fi-text">${escHtml(detail)}</div>` : ""}
+      ${f.action ? `<div class="fi-act">${escHtml(f.action)}</div>` : ""}
+      ${teeth.length > 1 ? `<div class="fi-chips">${teeth.map(t =>
+          `<button class="find-tooth" type="button" data-tooth="${t}">${t}</button>`).join("")}</div>` : ""}
+      ${f.text_by_doctor && f.text_ai
+          ? `<div class="fi-text">исходная формулировка: ${escHtml(f.text_ai)}</div>` : ""}
+      ${f.comment ? `<div class="fi-text">врач: ${escHtml(f.comment)}</div>` : ""}
+      ${basisHtml(f, false, trust)}
+      ${review && f.key ? `<div class="find-rev" data-key="${escHtml(f.key)}">
+        <button class="rv-ok${rv === "confirmed" ? " on" : ""}" type="button"
+          >Подтвердить</button>
+        <button class="rv-no${rv === "rejected" ? " on" : ""}" type="button"
+          title="В план не пойдёт">Отклонить</button></div>` : ""}
+    </div>
+  </div>`;
+}
+
+function toggleFind(row, open) {
+  row.classList.toggle("open", open);
+  row.querySelector(".fi-head").setAttribute("aria-expanded", String(open));
+  if (row.dataset.key) openFinds[open ? "add" : "delete"](row.dataset.key);
+}
+
+function wireFindRows(box) {
+  box.querySelectorAll(".fi-head").forEach(h => {
+    h.onclick = () => {
+      const row = h.closest(".find-item");
+      const open = !row.classList.contains("open");
+      toggleFind(row, open);
+      if (open && row.dataset.focus) {
+        const f = ((cbctFindings || {}).findings || []).find(x => x.key === row.dataset.key);
+        focusTeeth(f && f.teeth && f.teeth.length ? f.teeth : [+row.dataset.focus]);
+      }
+    };
   });
-  // Значок с номером ведёт в карточку зуба — и у находки на один зуб, и у
-  // находки на список. Клик по остальной строке только наводит камеру:
-  // врач листает находки, и уводить его со списка на каждый клик нельзя.
   box.querySelectorAll(".find-tooth[data-tooth]").forEach(el => {
-    el.addEventListener("click", ev => {
-      ev.stopPropagation();
-      const t = +el.dataset.tooth;
-      focusTooth(t);
-      openToothCard(t);
-    });
+    el.onclick = () => { focusTooth(+el.dataset.tooth); openToothCard(+el.dataset.tooth); };
   });
-  /* Отметка врача: один клик. Повторный клик по горящей кнопке снимает.
-
-     КОММЕНТАРИЯ БОЛЬШЕ НЕ ТРЕБУЕМ. Подтверждение открывало форму, где врач
-     обязан был написать своими словами, что он увидел сам, — замысел был
-     в том, чтобы под подписью стоял его вывод, а не пересказ программы.
-     На приёме это не работает: находок на кейсе полтора-два десятка, и
-     абзац на каждую превращает разбор в полчаса машинописи. Врач либо
-     пишет «согласен» двадцать раз (то есть обходит правило), либо не
-     размечает вовсе.
-
-     Форма `openReviewForm` оставлена в файле целиком и работает: она
-     нужна там, где врач ХОЧЕТ поправить формулировку или уровень, и к
-     ней есть куда вернуться. Сегодня её не вызывает ничего. */
+  /* Отметка врача: один клик, повторный снимает. Комментария не требуем:
+     на приёме абзац на каждую из двадцати находок никто не пишет. Форма
+     `openReviewForm` оставлена в файле для правки формулировки и уровня. */
   box.querySelectorAll(".find-rev button").forEach(b => {
-    b.addEventListener("click", ev => {
-      ev.stopPropagation();
-      const slot = b.parentElement;
-      const key = slot.dataset.key;
-      if (!key) return;
+    b.onclick = () => {
       const on = b.classList.contains("on");
-      setReview(key, on ? null
-                        : (b.classList.contains("rv-ok") ? "confirmed" : "rejected"));
-    });
+      setReview(b.parentElement.dataset.key, on ? null
+        : (b.classList.contains("rv-ok") ? "confirmed" : "rejected"));
+    };
   });
+}
+
+/** Цвет самого тяжёлого уровня среди находок зуба; пусто — находок нет. */
+function toothLevelColor(fdi) {
+  const fs = toothFindings(fdi).filter(f => f.review !== "rejected");
+  fs.sort((a, b) => lvOrder(a) - lvOrder(b));
+  return fs.length && fs[0].level ? fs[0].level.color : "";
+}
+
+/** Кейс без тома: срезов зуба нет, поэтому клик по зубу раскрывает его
+    находки в ленте, а не вкладку, которая всегда отвечает ошибкой. */
+function showToothFindings(fdi) {
+  selectCbctPane("find");
+  const keys = new Set(toothFindings(fdi).map(f => f.key));
+  let first = null;
+  document.querySelectorAll("#cbct-findings .find-item").forEach(row => {
+    const hit = keys.has(row.dataset.key);
+    toggleFind(row, hit);
+    if (hit && !row.closest("details:not([open])")) first = first || row;
+  });
+  if (first) first.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 /* Форма подтверждения находки: комментарий своими словами, при желании —
@@ -4072,6 +4048,9 @@ function toothFindings(fdi) {
 async function openToothCard(fdi) {
   if (!curCase) return;
   curTooth = fdi;
+  document.querySelectorAll("#tooth-chart .chart-t").forEach(b =>
+    b.classList.toggle("sel", +b.dataset.tooth === fdi));
+  if (curInfo && curInfo.has_voxels === false) { showToothFindings(fdi); return; }
   $c("cnt-tooth").textContent = fdi;
   selectCbctPane("tooth");
   const box = $c("tooth-card");
@@ -4122,24 +4101,14 @@ async function openToothCard(fdi) {
   const fs = toothFindings(fdi);
   html += `<div class="tooth-find">`;
   if (fs.length) {
-    for (const f of fs) {
-      const conf = f.confidence === "high" ? ""
-        : `<span class="find-conf">доверие: ${
-             f.confidence === "medium" ? "среднее" : "низкое"}</span>`;
-      html += `<div class="find-item ${f.severity || ""}">
-        <span class="find-tooth">${fdi}</span>
-        <div><div>${f.text}${conf}</div>
-        ${f.action ? `<div class="find-action">→ ${f.action}</div>` : ""}
-        ${basisHtml(f, true)}</div>
-      </div>`;
-    }
+    html += mergeSame(fs).map(({ f, n }) => findRow(f, { n, open: true })).join("");
   } else {
-    html += `<span class="tooth-empty">Находок по этому зубу нет.
-      Это не значит «зуб здоров»: мы ищем только то, что перечислено
-      в разделе находок.</span>`;
+    html += `<span class="tooth-empty"
+      title="Это не значит «зуб здоров»: ищем только то, что есть в разделе находок">Находок нет</span>`;
   }
   html += `</div>`;
   box.innerHTML = html;
+  wireFindRows(box.querySelector(".tooth-find"));
 
   // Прокрутка плоскости поперёк себя: щёчный канал моляра лежит в паре
   // миллиметров от нёбного, и на срединном срезе его просто нет.
@@ -4302,43 +4271,60 @@ function stepCamFly() {
   if (k >= 1) camFly = null;
 }
 
-/* Выбранный зуб дышит подсветкой. Статичная заливка на белой эмали
-   читается как дефект материала, пульсация — как «вот этот». */
+/* Выбранный зуб МИГАЕТ цветом уровня своей находки. Зубы раскрашены по
+   типу, и одного слабого свечения поверх розового или жёлтого не видно:
+   вместе со свечением к цвету уровня уходит и сам цвет зуба. В нижней
+   точке зуб возвращается к своему цвету, так что эмаль врач тоже видит. */
+const hlStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function pulseSelected() {
-  if (!hlMesh || !hlMesh.material.emissive) return;
-  // Размах подсветки небольшой: на полной яркости бирюза заливает эмаль
-  // целиком, и врач перестаёт видеть сам зуб — а смотреть он пришёл на
-  // зуб, а не на подсветку.
-  hlMesh.material.emissiveIntensity = 0.26 + 0.16 * Math.sin(performance.now() / 260);
+  if (!hlSet.size) return;
+  const k = hlStill ? 0.7 : 0.5 + 0.5 * Math.sin(performance.now() / 230);
+  for (const m of hlSet) {
+    m.material.emissiveIntensity = 0.08 + 0.72 * k;
+    m.material.color.copy(m.userData.hlBase).lerp(m.userData.hlColor, 0.95 * k);
+  }
 }
 
-function focusTooth(fdi) {
-  if (!meshRoot) return;
-  const mesh = meshRoot.getObjectByName(`tooth_${fdi}`);
-  // Если на этом зубе сейчас подсветка НАВЕДЕНИЯ, снять её первой: иначе ниже
-  // за «исходный» цвет будет принята бирюза от hover, и зуб останется
-  // подсвеченным навсегда. Путей сюда много (3D, карта, лента находок,
-  // адрес), поэтому защита стоит здесь, а не в обработчике клика.
-  if (mesh && typeof hoverMesh !== "undefined" && hoverMesh === mesh) {
-    setHover(null);
+function clearHighlight() {
+  for (const m of hlSet) {
+    m.material.emissive.copy(m.userData.hlEmissive);
+    m.material.emissiveIntensity = 1;
+    m.material.color.copy(m.userData.hlBase);
+    delete m.userData.hlBase;
   }
-  if (hlMesh && hlMesh.material.emissive) {   // снять прошлую подсветку
-    hlMesh.material.emissive.copy(hlEmissive);
-    hlMesh.material.emissiveIntensity = 1;
-  }
-  if (!mesh) { hlMesh = null; dimBone(false); return; }   // зуба в маске нет
-  hlEmissive = mesh.material.emissive.clone();
-  hlMesh = mesh;
-  dimBone(true);              // челюсть не должна лежать поверх выбранного
-  // Бирюза, а не оранжевый: оранжевый в этом интерфейсе означает
-  // уровень «важная», и подсветка выбора спорила бы с ним.
-  mesh.material.emissive = new THREE.Color(0x2fc4b2);
-  mesh.material.emissiveIntensity = 0.3;
-  mesh.visible = true;
+  hlSet.clear();
+  hlMesh = null;
+}
 
-  const box = new THREE.Box3().setFromObject(mesh);
+function focusTooth(fdi) { focusTeeth([fdi]); }
+
+/** Подсветить и показать сразу несколько зубов: находка или этап плана
+    часто относятся к группе. */
+function focusTeeth(list) {
+  if (!meshRoot) return;
+  // Подсветку НАВЕДЕНИЯ снять первой: иначе за «исходный» цвет будет
+  // принята она, и зуб останется подсвеченным навсегда. Путей сюда много
+  // (3D, карта, лента находок, план, адрес), поэтому защита стоит здесь.
+  if (typeof hoverMesh !== "undefined" && hoverMesh) setHover(null);
+  clearHighlight();
+  const box = new THREE.Box3();
+  for (const fdi of list) {
+    const mesh = meshRoot.getObjectByName(`tooth_${fdi}`);
+    if (!mesh || hlSet.has(mesh)) continue;          // зуба в маске нет
+    const c = new THREE.Color(toothLevelColor(fdi) || 0xffffff);
+    mesh.userData.hlEmissive = mesh.material.emissive.clone();
+    mesh.userData.hlBase = mesh.material.color.clone();
+    mesh.userData.hlColor = c;
+    mesh.material.emissive = c.clone();
+    mesh.visible = true;
+    hlSet.add(mesh);
+    hlMesh = hlMesh || mesh;
+    box.expandByObject(mesh);
+  }
+  dimBone(!!hlMesh);          // челюсть не должна лежать поверх выбранного
+  if (!hlMesh) return;
   const size = Math.max(box.getSize(new THREE.Vector3()).length(), 6);
-  flyToBox(box, size * 4.2);
+  flyToBox(box, hlSet.size > 1 ? Math.max(100, size * 2.4) : size * 4.2);
 }
 
 /* ================= MPR-срезы =================
@@ -4474,7 +4460,7 @@ document.querySelectorAll(".overlay-switch button").forEach(b => {
 
 /* ================= three.js вьюпорт ================= */
 const QUAD_COLORS = { 1: 0x93c5fd, 2: 0x6ee7b7, 3: 0xfcd34d, 4: 0xf9a8d4 };
-const TOOTH_ENAMEL = "#efe7d8";
+const TOOTH_ENAMEL = "#f1f0ee";
 /* ЧТО ВИДНО ПРИ ОТКРЫТИИ КЕЙСА: челюсти и зубы, больше ничего.
 
    Было наоборот — включено всё, кроме дыхательных путей. На снимке это
@@ -4493,8 +4479,32 @@ const SHOWN_AT_START = new Set(["mandible", "maxilla", "teeth"]);
 /* Режим раскраски зубов: enamel | find | type | quad. Был булев
    «цвет по квадрантам», но вопросов к цвету оказалось четыре, а не два
    (см. buildStructPanel). */
-let toothColorMode = "enamel";
+let toothColorMode = "type";
 const TRANSLUCENT = new Set(["mandible", "maxilla", "sinus", "pharynx"]);
+/* НЕРВ И РЕСТАВРАЦИИ — СЕРЫЕ. Красный в интерфейсе означает «критично», и
+   красный нерв читался бы как находка у каждого пациента. Остальные
+   структуры выключены при открытии и сохраняют цвет с сервера: включив три
+   канала сразу, врач должен их различать. */
+const NEUTRAL = { nerve: "#6f6f6f", prosthetics: "#b9b9b9" };
+const structColor = g => NEUTRAL[g.group] || g.color;
+
+/* Сцена под тему. На белом фоне светлая кость не видна вовсе, поэтому в
+   светлой теме она серая, а общий свет чуть слабее: иначе эмаль
+   сливается с фоном. */
+function paintScene() {
+  if (!scene) return;
+  const light = document.documentElement.dataset.theme === "light";
+  scene.background = new THREE.Color(
+    getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
+  renderer.toneMappingExposure = light ? 1.1 : 1.15;
+  for (const key of ["mandible", "maxilla"])
+    (groupMats[key] || []).forEach(m => {
+      m.color.set(light ? 0x636363 : 0xd8d8d8);
+      m.opacity = boneOpacity();
+    });
+  for (const m of (groupMats.teeth || [])) m.envMapIntensity = light ? 0.95 : 1;
+}
+document.addEventListener("themechange", paintScene);
 
 let renderer = null, scene = null, camera = null, controls = null;
 /* Половина высоты кадра в миллиметрах. У ортографической камеры масштаб
@@ -4553,7 +4563,7 @@ function initGL() {
   const d1 = new THREE.DirectionalLight(0xffffff, 0.85);
   d1.position.set(1, 1.6, 1);
   scene.add(d1);
-  const d2 = new THREE.DirectionalLight(0x88aaff, 0.30);
+  const d2 = new THREE.DirectionalLight(0xffffff, 0.30);
   d2.position.set(-1.2, -0.6, -1);
   scene.add(d2);
   // АВТОВРАЩЕНИЕ. Модель сама медленно поворачивается вокруг вертикальной
@@ -4572,13 +4582,32 @@ function initGL() {
   }
   controls.addEventListener("start", hold);
   controls.addEventListener("end", hold);
-  (function anim() {
+  /* КАДРЫ ТОЛЬКО ПО НЕОБХОДИМОСТИ. Раньше сцена рисовалась на частоте
+     экрана всегда, и открытая вкладка грузила машину, даже когда врач
+     работал в другом окне. Теперь: мышь на модели и пролёт камеры — до 60
+     кадров, вращение и подсветка зуба — 30, неподвижная модель — 4 (чтобы
+     подхватить смену слоя или темы), окно без фокуса — 2 и без вращения. */
+  let wakeUntil = performance.now() + 3000, lastFrame = 0;
+  const wake = () => { wakeUntil = performance.now() + 1500; };
+  for (const ev of ["pointerdown", "pointermove", "wheel", "touchmove"]) {
+    renderer.domElement.addEventListener(ev, wake, { passive: true });
+  }
+  window.addEventListener("resize", wake);
+  (function anim(now = performance.now()) {
     requestAnimationFrame(anim);
+    if (!$c("gl-wrap").offsetParent) return;          // открыта панорама
+    const focused = document.hasFocus();
+    const spin = focused && autoRotateOn && !camFly && now > holdUntil;
+    const gap = camFly || now < wakeUntil ? 15
+      : !focused ? 500 : spin || hlMesh ? 32 : 250;
+    if (now - lastFrame < gap) return;
+    // Поворот считаем от времени, а не от числа кадров: скорость прежняя.
+    const dt = Math.min((now - lastFrame) / 1000, 0.1);
+    lastFrame = now;
     stepCamFly();
-    controls.autoRotate = autoRotateOn && !camFly
-                          && performance.now() > holdUntil;
+    controls.autoRotate = spin;
     pulseSelected();
-    controls.update();
+    controls.update(dt);
     renderer.render(scene, camera);
     placeToothLabels();
   })();
@@ -4599,6 +4628,8 @@ function orthoFrame(half) {
   camera.right = viewHalf * a;
   camera.top = viewHalf;
   camera.bottom = -viewHalf;
+  // Снизу лежит зубная карта: сдвигаем КАДР вверх, а не модель вбок от оси.
+  camera.setViewOffset(w, h, 0, 44, w, h);
   camera.updateProjectionMatrix();
 }
 
@@ -4848,7 +4879,7 @@ function showObjectCard(key) {
   const ginfo = (curInfo && curInfo.groups || []).find(g => g.group === key);
   if (!card && !ginfo) { box.hidden = true; return; }
   const title = (ginfo && ginfo.label_ru) || key;
-  const color = (ginfo && ginfo.color) || "var(--muted)";
+  const color = ginfo ? structColor(ginfo) : "var(--muted)";
   box.innerHTML = `
     <button class="x" type="button" aria-label="Закрыть">✕</button>
     <b><span class="obj-dot" style="background:${color}"></span>${title}</b>
@@ -4867,7 +4898,7 @@ function setHover(mesh) {
   if (hoverMesh === mesh) return;
   // Снимаем прошлую подсветку, но НЕ трогаем зуб, выбранный через focusTooth:
   // иначе движение мышью гасило бы выделение, которое врач только что поставил.
-  if (hoverMesh && hoverMesh !== hlMesh && hoverMesh.material.emissive) {
+  if (hoverMesh && !hlSet.has(hoverMesh) && hoverMesh.material.emissive) {
     hoverMesh.material.emissive.copy(hoverEmissive);
     hoverMesh.material.emissiveIntensity = 1;
   }
@@ -4879,9 +4910,9 @@ function setHover(mesh) {
     return;
   }
   renderer.domElement.style.cursor = "pointer";
-  if (mesh !== hlMesh && mesh.material.emissive) {
+  if (!hlSet.has(mesh) && mesh.material.emissive) {
     hoverEmissive = mesh.material.emissive.clone();
-    mesh.material.emissive = new THREE.Color(0x22d3ee);
+    mesh.material.emissive = new THREE.Color(0x808080);
     mesh.material.emissiveIntensity = 0.45;
   }
 }
@@ -4923,7 +4954,7 @@ function initPicking() {
     if (!fdi) return;
     { const b = $c("obj-card"); if (b) b.hidden = true; }
     // Снять подсветку наведения ДО выбора: иначе focusTooth запомнит как
-    // «исходный» цвет бирюзу от hover и вернёт её, когда врач выберет
+    // «исходный» цвет подсветку от hover и вернёт её, когда врач выберет
     // следующий зуб — тот так и останется подсвеченным.
     setHover(null);
     focusTooth(fdi);
@@ -5039,7 +5070,7 @@ async function loadMesh(caseId) {
       const key = groupKeyOf(name);
       if (!key) return;
       const ginfo = curInfo.groups.find(g => g.group === key);
-      let color = ginfo ? ginfo.color : "#f5f0e6";
+      let color = ginfo ? structColor(ginfo) : "#f5f0e6";
       if (key === "teeth") {
         // Естественный цвет эмали по умолчанию. Раскраска по квадрантам
         // (четыре цвета радугой) читается как игрушка и мешает увидеть то,
@@ -5125,7 +5156,6 @@ async function loadMesh(caseId) {
                наизнанку; переключает обработчик ползунка. */
             side: translucent ? THREE.DoubleSide : THREE.FrontSide,
           });
-      if (key === "nerve") mat.emissive = new THREE.Color(0x7f1d1d);
       o.material = mat;
       if (translucent) o.renderOrder = 2;
       (groupMeshes[key] = groupMeshes[key] || []).push(o);
@@ -5133,6 +5163,7 @@ async function loadMesh(caseId) {
     });
 
     scene.add(meshRoot);
+    paintScene();
     applyToothColors();            // режим раскраски пережил смену кейса
     applyToothGloss(+$c("teeth-gloss-slider").value);   // ползунок пережил смену кейса
     // Пульпа должна встать в тон зубам сразу, а не после первого движения
@@ -5142,6 +5173,7 @@ async function loadMesh(caseId) {
     frameOnTeeth();
     buildStructPanel();
     loadSuperimpose(caseId);   // после панели: строка скана идёт под её списком
+    if (innerWidth > 900 && scenePnl.hidden) setScene(true);
   } catch (e) {
     console.error(e);
   } finally {
@@ -5160,9 +5192,14 @@ async function loadMesh(caseId) {
     измерения уровня кости на чужих данных). */
 function frameOnTeeth() {
   const teeth = groupMeshes.teeth || [];
-  const target = teeth.length ? teeth : [meshRoot];
   const box = new THREE.Box3();
-  target.forEach(m => box.expandByObject(m));
+  /* Зуб, оторванный от ряда дальше чем на 30 мм, в кадр не берём: это сбой
+     маски (тот же порог, что в находке о невозможном положении), и он
+     утягивал центр вверх — зубы оказывались внизу экрана. */
+  const tb = teeth.map(m => new THREE.Box3().setFromObject(m));
+  const midY = b => (b.min.y + b.max.y) / 2;
+  const med = tb.map(midY).sort((a, b) => a - b)[tb.length >> 1];
+  tb.forEach(b => { if (Math.abs(midY(b) - med) < 30) box.union(b); });
   if (box.isEmpty()) box.setFromObject(meshRoot);
   const center = box.getCenter(new THREE.Vector3());
   const size = box.getSize(new THREE.Vector3()).length() || 1;
@@ -5199,10 +5236,11 @@ function frameOnTeeth() {
   const jaw = new THREE.Box3();
   meshRoot.traverse(o => {
     const nm = o.name || "";
-    if (o.isMesh && (nm.startsWith("tooth_") || nm.startsWith("mandible")
-                     || nm.startsWith("maxilla"))) jaw.expandByObject(o);
+    // Без верхней челюсти: она уходит вверх обрывками до глазниц, и кадр по
+    // ней вдвое мельчит зубы.
+    if (o.isMesh && nm.startsWith("mandible")) jaw.expandByObject(o);
   });
-  if (jaw.isEmpty()) jaw.copy(box);
+  jaw.union(box);
   const js = jaw.getSize(new THREE.Vector3());
   const asp = Math.min(($c("gl-wrap").clientWidth || 1)
                        / ($c("gl-wrap").clientHeight || 1), 1.6);
@@ -5268,15 +5306,12 @@ function setViewMode(mode) {
      структуры и панель «Сцена» объясняют МОДЕЛЬ: цвет зуба, выбранную
      структуру, прозрачность кости. Поверх панорамы они не значат ничего и
      закрывают её нижний край — ровно тот, где корни нижней челюсти. */
-  for (const id of ["stage-legend", "tooth-chart", "obj-card"]) {
+  for (const id of ["tooth-chart", "obj-card"]) {
     const el = $c(id);
     if (el) el.style.display = pano ? "none" : "";
   }
   const scn = document.querySelector(".scn");
   if (scn) scn.style.display = pano ? "none" : "";
-  // Галочка «вращение» — тоже про модель: панорама не крутится.
-  const rot = document.querySelector(".stage-top .pp");
-  if (rot) rot.style.display = pano ? "none" : "";
   $c("vm-3d").classList.toggle("active", !pano);
   $c("vm-pano").classList.toggle("active", pano);
   if (pano) loadPanorama();
@@ -5366,11 +5401,11 @@ function buildStructPanel() {
   for (const g of curInfo.groups) {
     if (!g.voxel_count || !groupMeshes[g.group]) continue;
     const row = document.createElement("label");
-    row.className = "struct-row" + (g.group === "nerve" ? " nerve" : "");
+    row.className = "struct-row";
     const on = SHOWN_AT_START.has(g.group);
     groupMeshes[g.group].forEach(m => { m.visible = on; });
     row.innerHTML = `<input type="checkbox"${on ? " checked" : ""}>
-      <span class="struct-dot" style="background:${g.color}"></span>${g.label_ru}`;
+      <span class="struct-dot" style="background:${structColor(g)}"></span>${g.label_ru}`;
     row.querySelector("input").addEventListener("change", e => {
       groupMeshes[g.group].forEach(m => { m.visible = e.target.checked; });
     });
@@ -5427,6 +5462,7 @@ function applyToothColors() {
       if (ty) c = ty.color;
     }
     m.material.color.set(c);
+    if (m.userData.hlBase) m.userData.hlBase.copy(m.material.color);
   }
 }
 
@@ -5553,8 +5589,9 @@ if (window.actinaAuth && actinaAuth.isGuest()) document.body.classList.add("gues
    Перенос макета: панель сцены, ширина колонки, подвал с методом.
    Всё, что здесь, — только про раскладку; данные и 3D не трогаются. */
 
-/* Панель сцены. Закрыта по умолчанию: врач открывает её один раз в начале
-   приёма, а дальше она закрывает снимок. */
+/* Панель сцены. На компьютере выезжает сама, как только модель загрузилась:
+   она стоит в ряду со снимком и не закрывает его. На телефоне заняла бы
+   пол-экрана, поэтому там открывается кнопкой. */
 const scenePnl = $c("scene-pnl");
 /* СТАНДАРТНЫЕ ВИДЫ.
 
@@ -5620,15 +5657,14 @@ $c("scene-reset").onclick = () => {
   $c("bone-wire").dispatchEvent(new Event("change"));
   $c("tooth-labels-on").checked = false;
   $c("tooth-labels-on").dispatchEvent(new Event("change"));
-  toothColorMode = "enamel";
+  toothColorMode = "type";
   applyToothColors();
   buildStructPanel();                 // видимость групп — как при открытии
   dimBone(false);
   viewTo("front");
 };
 
-$c("scn-btn").onclick = () => {
-  const open = scenePnl.hidden;              // станет открытой
+function setScene(open) {
   scenePnl.hidden = !open;
   $c("scn-btn").setAttribute("aria-expanded", String(open));
   const cm = document.querySelector(".cmain");
@@ -5640,8 +5676,10 @@ $c("scn-btn").onclick = () => {
   // Канвас не знает, что ряд перестроился: без этого 3D остаётся прежней
   // ширины и модель оказывается не по центру. Ждём конца перестроения.
   setTimeout(() => window.dispatchEvent(new Event("resize")), 40);
-};
-$c("scene-close").onclick = () => { scenePnl.hidden = true; };
+  setTimeout(() => window.dispatchEvent(new Event("resize")), 320);
+}
+$c("scn-btn").onclick = () => setScene(scenePnl.hidden);
+$c("scene-close").onclick = () => setScene(false);
 
 /* Ширина колонки: врач тянет сам и выбор переживает перезагрузку. У разных
    врачей разный экран, и одно «правильное» значение не подходит никому. */
@@ -5688,6 +5726,8 @@ if (window.ResizeObserver) {
 
 /* Ссылка на кейс продублирована в верхней строке: на приёме ею пользуются
    чаще, чем вкладкой «Кейс», где она лежала. */
+$c("cbct-report").onclick = () => openReport("doctor");
+$c("theme-btn").onclick = () => actinaTheme.toggle();
 $c("cbct-share-top").onclick = async function () {
   // Ссылка уходит с пометкой «просмотр»: тот, кому её дали, видит находки
   // и план, но не отмечает их за врача. Это подсказка интерфейса, а не
@@ -5696,9 +5736,9 @@ $c("cbct-share-top").onclick = async function () {
   u.searchParams.set("guest", "1");
   try {
     await navigator.clipboard.writeText(u.toString());
-    this.textContent = "Ссылка скопирована";
-  } catch (e) { this.textContent = location.href; }
-  setTimeout(() => { this.textContent = "Поделиться ссылкой"; }, 2500);
+    this.classList.add("done");
+    setTimeout(() => this.classList.remove("done"), 1800);
+  } catch (e) { showError("Не удалось скопировать: возьмите адрес из строки браузера"); }
 };
 
 /* Подвал: чем посчитано. Строку про точность отдаёт сервер и только для

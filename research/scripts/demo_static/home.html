@@ -4,155 +4,219 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Actina — разбор КЛКТ</title>
+<script src="/theme.js"></script>
+<script src="/buddy.js" defer></script>
 <link rel="stylesheet" href="/app.css">
 <style>
   /* Главная. Первый экран сценария показа: врач видит снимок, а не форму
-     загрузки. Раньше корень отдавал экран анализа панорам с зоной
-     перетаскивания — вход в исследовательское демо, а не в продукт.
+     загрузки.
 
-     Вход живёт здесь же (как в макете): по кнопке текст уезжает влево и
-     гаснет, панель входа выезжает на его место, модель сдвигается вправо.
-     Отдельный экран входа разрывал бы первое впечатление пополам. */
+     ПАЛИТРА ЧЁРНО-БЕЛАЯ, И ТЕМ ДВЕ. Цветные здесь только зубы модели:
+     у интерфейса своего цвета нет. Темы отличаются только переменными ниже —
+     своих цветов у элементов быть не должно, иначе они разъедутся.
+
+     Вход живёт здесь же: по кнопке заголовок гаснет, на его месте
+     появляется панель входа, модель бледнеет. Отдельный экран входа
+     разрывал бы первое впечатление пополам. */
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #fff; --bg-0: rgba(255,255,255,0);
+    --panel: #f5f5f5; --panel-2: #ebebeb;
+    --line: #dedede; --line-2: #b0b0b0;
+    --text: #000; --muted: #555; --dim: #666;
+    --accent: #000; --accent-ink: #fff; --accent-soft: #ececec;
+    --grad: #000; --bad: #000;
+    --float: 0 14px 36px rgba(0,0,0,.14), 0 2px 8px rgba(0,0,0,.08);
+    --shade: rgba(0,0,0,.09);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0a1733; --bg-0: rgba(10,23,51,0);
+    --panel: #0f2044; --panel-2: #162b58;
+    --line: #1c315f; --line-2: #47608f;
+    --text: #fff; --muted: #a9b6d0; --dim: #8c9bba;
+    --accent: #fff; --accent-ink: #0a1733; --accent-soft: #203a72;
+    --grad: #fff; --bad: #fff;
+    --float: 0 0 0 1px #203a72;
+    /* Тень на тёмном не видна, поэтому здесь отсвет. */
+    --shade: rgba(120,160,255,.13);
+  }
+
   html, body { height: 100%; }
   body { overflow: hidden; }
 
   .home {
-    position: relative; height: 100vh; min-height: 520px; overflow: hidden;
-    /* Фон темнее, чем на остальных экранах: модель рисуется каркасом в
-       7% непрозрачности, и на прежнем сером сетка кости в нём тонула. */
-    background: radial-gradient(90% 90% at 70% 40%, #0d141c, #04060a);
+    position: relative; height: 100vh; height: 100dvh; min-height: 560px;
+    overflow: hidden;
+    /* Глубина из угла. Фон самого блока: он под моделью и текстом и не
+       ловит указатель. Много стопов — чтобы на плавном спаде не было колец. */
+    background:
+      radial-gradient(115% 105% at 100% 0%,
+        var(--shade) 0%,
+        color-mix(in srgb, var(--shade) 82%, transparent) 14%,
+        color-mix(in srgb, var(--shade) 58%, transparent) 28%,
+        color-mix(in srgb, var(--shade) 34%, transparent) 42%,
+        color-mix(in srgb, var(--shade) 17%, transparent) 55%,
+        color-mix(in srgb, var(--shade) 6%, transparent) 68%,
+        transparent 80%),
+      var(--bg);
   }
-  #hero-gl {
-    position: absolute; inset: 0;
-    transition: transform .8s cubic-bezier(.2, .7, .2, 1);
-  }
+  #hero-gl { position: absolute; inset: 0; transition: opacity .5s ease; }
   #hero-gl canvas { display: block; width: 100%; height: 100%; }
-  .home.login-mode #hero-gl { transform: translateX(3.5vw); }
+  .home.login-mode #hero-gl { opacity: .22; }
 
-  /* Затемнение слева: текст ложится на снимок, и без него заголовок тонет
-     в костной ткани. Справа модель остаётся открытой. */
+  /* Модель растворяется в фоне снизу: край кадра не читается обрезом, и
+     кнопки внизу ложатся на чистый фон. */
   .home::after {
-    content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(90deg, rgba(4,6,10,.95) 0%,
-                rgba(4,6,10,.74) 24%, rgba(4,6,10,.26) 44%, transparent 56%);
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0;
+    height: 20%; pointer-events: none;
+    background: linear-gradient(0deg, var(--bg) 30%, var(--bg-0));
   }
 
+  /* ---- шапка: парящая плашка ---- */
+  .hbar {
+    position: absolute; z-index: 4; top: 16px; left: 50%;
+    transform: translateX(-50%);
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 8px 8px 20px; border-radius: 20px;
+    background: var(--panel); box-shadow: var(--float);
+    white-space: nowrap;
+  }
+  .hbar .wm { margin-right: 14px; font-size: 19px; letter-spacing: -.3px; }
+  .hbar .wm i { box-shadow: none; }
+  .hbar #lang-switch { gap: 0; margin: 0 2px 0 6px; }
+  .hbar .lang-btn {
+    background: none; border: 0; color: var(--dim);
+    font-size: 14.5px; padding: 9px 7px;
+  }
+  .hbar .lang-btn.on { color: var(--text); font-weight: 700; }
+  .theme-btn {
+    width: 38px; height: 38px; flex: none; display: grid; place-items: center;
+    border: 0; border-radius: 50%; background: none; color: var(--text);
+  }
+  .theme-btn:hover { background: var(--panel-2); }
+
+  .hbar .btn { margin-left: 4px; padding: 10px 18px; border-radius: 999px; font-size: 14.5px; font-weight: 600; }
+  .hbar .btn:hover { opacity: .82; }
+
+  /* ---- заголовок ---- */
   .hcopy {
-    position: absolute; z-index: 2; left: max(24px, 6vw); top: 50%;
-    transform: translateY(-52%); max-width: 540px;
-    transition: opacity .4s ease, transform .6s cubic-bezier(.2, .7, .2, 1);
+    position: absolute; z-index: 2; left: 0; right: 0;
+    top: clamp(92px, 15vh, 160px); padding: 0 24px; text-align: center;
+    /* Слой тянется во всю ширину и накрывал бы верх модели: там её
+       нельзя было бы схватить рукой. */
+    pointer-events: none;
+    transition: opacity .35s ease;
   }
-  .home.login-mode .hcopy {
-    opacity: 0; pointer-events: none; transform: translate(-32px, -52%);
-  }
-  .hcopy .tag {
-    font-size: 12.5px; color: var(--accent); letter-spacing: .18em;
-    text-transform: uppercase; font-weight: 600;
+  .home.login-mode .hcopy, .home.login-mode .hbtns {
+    opacity: 0; visibility: hidden;
+    transition: opacity .35s ease, visibility 0s .35s;
   }
   .hcopy h1 {
-    font-size: clamp(46px, 7vw, 84px); font-weight: 700; letter-spacing: -1.5px;
-    line-height: 1; margin: 10px 0 14px;
+    font-size: clamp(38px, min(7vw, 11vh), 96px); font-weight: 700;
+    letter-spacing: -.045em; line-height: 1; margin: 0; text-wrap: balance;
   }
-  .hcopy .lead { font-size: clamp(16px, 1.6vw, 20px); color: #c1cad6; margin: 0 0 26px; }
-
-  .hero-modes { display: flex; gap: 4px; margin: -8px 0 24px; }
-  .hero-modes[hidden] { display: none; }
-  .hero-modes button {
-    font: inherit; font-size: 12px; padding: 5px 12px; border-radius: 999px;
-    border: 1px solid var(--line); background: none; color: var(--muted);
-    cursor: pointer;
+  /* Кнопки внизу, под моделью: заголовок и снимок ничем не разорваны. */
+  .hbtns {
+    position: absolute; z-index: 2; left: 0; right: 0;
+    bottom: clamp(24px, 5vh, 52px);
+    display: flex; gap: 10px; justify-content: center;
+    pointer-events: none; transition: opacity .35s ease;
   }
-  .hero-modes button:hover { color: var(--text); }
-  .hero-modes button.on { color: var(--accent);
-    border-color: rgba(47,196,178,.45); background: rgba(47,196,178,.12); }
-  @media (max-width: 760px) { .hero-modes { display: none; } }
-
-  .facts {
-    display: flex; flex-direction: column; gap: 9px;
-    margin-bottom: 28px; font-size: 13px; color: var(--muted); max-width: 490px;
+  .hbtns button { pointer-events: auto; }
+  .hbtns button:hover { opacity: .82; }
+  .hbtns .big {
+    padding: 14px 30px; font-size: 16px; font-weight: 600; border-radius: 999px;
   }
-  .facts div { padding-left: 12px; border-left: 2px solid var(--line); }
-  .facts b { color: var(--text); font-family: var(--mono); font-weight: 500; }
-
-  .hbtns { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-  .btn.big { padding: 13px 26px; font-size: 16px; border-radius: 11px; }
-  .btn-ghost.big { padding: 13px 24px; font-size: 15px; border-radius: 11px; }
+  .hbtns .btn-ghost { border-color: transparent; }
 
   /* ---- панель входа ---- */
   .hlogin {
-    position: absolute; z-index: 3; left: max(24px, 6vw); top: 50%;
-    width: min(380px, calc(100% - 48px));
-    transform: translate(-24px, -50%); opacity: 0; visibility: hidden;
-    transition: opacity .35s ease, transform .5s cubic-bezier(.2, .7, .2, 1),
+    position: absolute; z-index: 3; left: 50%; top: 52%;
+    width: min(440px, calc(100% - 32px)); padding: 24px 26px 26px;
+    border-radius: 24px; background: var(--panel); box-shadow: var(--float);
+    transform: translate(-50%, -46%); opacity: 0; visibility: hidden;
+    transition: opacity .3s ease, transform .5s cubic-bezier(.2, .7, .2, 1),
                 visibility 0s .5s;
   }
   .home.login-mode .hlogin {
-    opacity: 1; visibility: visible; transform: translate(0, -50%);
-    transition: opacity .5s ease .25s,
-                transform .7s cubic-bezier(.2, .7, .2, 1) .25s, visibility 0s;
+    opacity: 1; visibility: visible; transform: translate(-50%, -50%);
+    transition: opacity .4s ease .15s,
+                transform .6s cubic-bezier(.2, .7, .2, 1) .15s, visibility 0s;
   }
+  /* Кто входит: две карточки и заливка, которая переезжает на выбранную. */
+  .lrole { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 20px; }
+  .lrole[hidden] { display: none; }
+  .lrole::before {
+    content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; left: 0; width: calc(50% - 4px);
+    border-radius: 22px; background: var(--text); transition: transform .5s cubic-bezier(.3, 1.25, .4, 1);
+  }
+  .lrole.chief::before { transform: translateX(calc(100% + 8px)); }
+  .lrole button {
+    position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+    height: 148px; padding: 16px; overflow: hidden; border: 0; border-radius: 22px; background: var(--panel-2);
+    color: var(--text); font-size: 18px; font-weight: 700; letter-spacing: -.02em; transition: color .3s;
+  }
+  .lrole button > * { position: relative; z-index: 2; }
+  .lrole button svg { width: 62px; height: 62px; margin: -2px 0 0 -4px; transition: transform .5s cubic-bezier(.3, 1.25, .4, 1); }
+  .lrole button[aria-pressed="true"] { background: none; color: var(--bg); z-index: 2; }
+  .lrole button[aria-pressed="true"] svg { transform: scale(1.12) rotate(-4deg); }
+  .lrole button:not([aria-pressed="true"]):hover svg { transform: translateY(-3px); }
+  .lrole path { stroke-dasharray: 1; animation: ldraw 1.1s ease .35s backwards; }
+  .home:not(.login-mode) .lrole path { animation: none; }
+  @keyframes ldraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  /* Код: одно поле, а видно четыре клетки. Так работает и автоподстановка из SMS. */
+  .lcode { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .hlogin .lcode input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
+  .lcode i { height: 72px; display: grid; place-items: center; border-radius: 18px; background: var(--panel-2); border: 2px solid transparent;
+             font-style: normal; font-size: 30px; font-weight: 700; transition: border-color .15s, transform .25s cubic-bezier(.3, 1.6, .4, 1); }
+  .lcode i.on { transform: scale(1.04); }
+  .lcode input:focus ~ i.cur { border-color: var(--text); }
+  .lcode.bad { animation: lshake .4s; }
+  @keyframes lshake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+  .lwho { margin: 6px 0 0; color: var(--muted); font-size: 14.5px; }
+  .lwho:empty { display: none; }
   .lback {
     background: none; border: 0; color: var(--muted); padding: 0 0 12px;
     font-size: 13px;
   }
   .lback:hover { color: var(--text); }
-  .hlogin h2 { font-size: 26px; margin: 10px 0 4px; font-weight: 600; }
-  .hlogin .sub { color: var(--muted); font-size: 13.5px; margin-bottom: 4px; }
-  .hlogin label { display: block; font-size: 12.5px; color: var(--muted); margin: 16px 0 5px; }
+  .hlogin h2 { font-size: 28px; margin: 4px 0 6px; font-weight: 700; letter-spacing: -.03em; }
+  .hlogin label { display: block; font-size: 12.5px; color: var(--muted); margin: 18px 0 6px; }
   .hlogin input[type=tel], .hlogin input[type=text] {
-    width: 100%; font: inherit; font-size: 18px; padding: 11px 13px;
-    border-radius: 10px; border: 1px solid var(--line);
-    background: var(--panel); color: var(--text);
+    width: 100%; font: inherit; font-size: 18px; padding: 12px 14px;
+    border-radius: 12px; border: 1px solid transparent;
+    background: var(--panel-2); color: var(--text);
   }
-  .hlogin input:focus { outline: none; border-color: rgba(47,196,178,.55); }
-  .hlogin .btn { width: 100%; margin-top: 16px; padding: 12px; }
-  .lerr { color: var(--bad); font-size: 12.5px; min-height: 18px; margin-top: 4px; }
-  .chk {
-    display: flex; gap: 8px; align-items: center; margin-top: 14px;
-    font-size: 13.5px; color: var(--muted); cursor: pointer;
+  .hlogin input[type=tel]:focus, .hlogin input[type=text]:focus {
+    outline: none; border-color: var(--text);
+  }
+  .hlogin .btn { width: 100%; margin-top: 12px; padding: 14px; font-size: 15px; border-radius: 999px; }
+  /* Ошибка без красного: палитра чёрно-белая, выделяет её насыщенность. */
+  .lerr { color: var(--bad); font-weight: 600; font-size: 12.5px; min-height: 18px; margin-top: 6px; }
+  .hlogin .chk {
+    display: flex; gap: 8px; align-items: center; margin-top: 10px;
+    font-size: 13.5px; cursor: pointer;
   }
   .chk input { accent-color: var(--accent); width: 15px; height: 15px; }
-  .hintbox {
-    margin-top: 14px; font-size: 12.5px; color: var(--muted);
-    background: var(--panel); border: 1px solid var(--line);
-    padding: 9px 12px; border-radius: 10px;
-  }
-
-  .hcred {
-    position: absolute; z-index: 2; left: max(24px, 6vw); bottom: 14px;
-    font-size: 11.5px; color: var(--dim);
-  }
-  .hbar {
-    position: absolute; z-index: 4; top: 0; left: 0; right: 0;
-    display: flex; align-items: center; gap: 14px; padding: 16px max(24px, 6vw);
-  }
-  .hbar .sp { flex: 1; }
-  .hbar a.nav {
-    color: var(--muted); font-size: 13px; padding: 6px 12px;
-    border: 1px solid transparent; border-radius: 9px;
-  }
-  .hbar a.nav:hover { color: var(--text); border-color: var(--line); }
 
   .hload {
-    position: absolute; inset: 0; display: grid; place-items: center;
+    position: absolute; left: 0; right: 0; top: 74%; text-align: center;
     color: var(--dim); font-size: 13px; pointer-events: none;
   }
   .hload[hidden] { display: none; }
 
   @media (max-width: 760px) {
-    .home::after {
-      background: linear-gradient(180deg, rgba(4,6,10,.93),
-                  rgba(4,6,10,.52) 70%, transparent);
-    }
-    .hcopy { top: 84px; transform: none; }
-    .home.login-mode .hcopy { transform: translateX(-32px); }
-    .hlogin { top: 76px; transform: translate(-24px, 0); }
-    .home.login-mode .hlogin { transform: none; }
-    .home.login-mode #hero-gl { transform: none; }
-    .facts { display: none; }
+    .home ~ .buddy { bottom: 100px; }   /* не на кнопке «Регистрация» */
+    .hbar { top: 12px; padding-left: 16px; gap: 2px; }
+    .hbar .wm { margin-right: 6px; }
+    .hcopy { top: 108px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    #hero-gl, .hcopy, .hlogin { transition: none; }
+    .lrole::before, .lrole svg, .lcode i { transition: none !important; }
+    .lrole path, .lcode.bad { animation: none; }
+    #hero-gl, .hcopy, .hbtns, .hlogin,
+    .home.login-mode .hcopy, .home.login-mode .hbtns, .home.login-mode .hlogin { transition: none; }
   }
 </style>
 </head>
@@ -162,46 +226,47 @@
 
   <div class="hbar">
     <span class="wm"><i></i>Actina</span>
-    <div class="sp"></div>
-    <a class="nav" href="/patients">Пациенты</a>
     <div id="lang-switch"></div>
+    <button class="theme-btn" id="theme-btn" type="button"
+            aria-label="Сменить тему" title="Сменить тему">
+      <svg width="22" height="22" viewBox="0 0 18 18" aria-hidden="true">
+        <circle cx="9" cy="9" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M9 1.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/>
+      </svg>
+    </button>
+    <button class="btn" id="h-top" type="button">Вход</button>
   </div>
 
   <div class="hcopy" id="hcopy">
-    <div class="tag">Разбор КЛКТ</div>
-    <h1>Actina</h1>
-    <p class="lead">Платформа разбора КЛКТ для стоматологов</p>
-    <div class="facts" id="facts">
-      <div><b id="f-teeth">—</b> <span id="f-teeth-w">зубов</span>
-        распознано на демонстрационном снимке</div>
-      <div id="f-acc">Точность распознавания зубов измерена на независимой выборке</div>
-      <div>Каждая находка несёт основание: что измерено, сколько и при каком пороге</div>
-    </div>
-    <!-- Два взгляда на один снимок. «Находки» отвечают на вопрос, что
-         система нашла; «тип зуба» — на вопрос, что она вообще различает.
-         Второе важно показать отдельно: распознать тридцать зубов и
-         назвать каждый по номеру — это и есть основа, на которой стоят
-         все измерения, и на раскраске находок её не видно. -->
-    <div class="hero-modes" id="hero-modes" hidden>
-      <button data-mode="find">Находки</button>
-      <button data-mode="type" class="on">Тип зуба</button>
-    </div>
-    <!-- ВХОД И РЕГИСТРАЦИЯ, а не «открыть пациентов» и «демо-кейс».
-         Первый экран показывают людям, которые видят продукт впервые, и
-         они ищут глазами привычную пару кнопок. Обе ведут в одну панель —
-         учётных записей в демонстрации нет, и регистрация отличается от
-         входа только тем, что говорит врачу: номер заводится при первом
-         входе. Обещать отдельную форму, которой нет, нельзя. -->
-    <div class="hbtns">
-      <button class="btn big" id="h-open">Вход</button>
-      <button class="btn-ghost big" id="h-reg">Регистрация</button>
-    </div>
+    <h1>Разбор КЛКТ<br>для стоматологов</h1>
+  </div>
+
+  <!-- ВХОД И РЕГИСТРАЦИЯ, а не «открыть пациентов» и «демо-кейс».
+       Первый экран показывают людям, которые видят продукт впервые, и
+       они ищут глазами привычную пару кнопок. Обе ведут в одну панель —
+       учётных записей в демонстрации нет, номер заводится при первом входе.
+
+       ДРУГОГО ТЕКСТА НА ЭКРАНЕ НЕТ намеренно: ни чисел, ни пояснений, ни
+       подсказки с кодом. Демо-код — в doLogin() ниже. -->
+  <div class="hbtns">
+    <button class="btn big" id="h-open">Вход</button>
+    <button class="btn-ghost big" id="h-reg">Регистрация</button>
   </div>
 
   <div class="hlogin" id="hlogin">
     <button class="lback" id="l-back" type="button">← Назад</button>
-    <h2 id="l-title">Вход для врача</h2>
-    <div class="sub" id="l-sub">Пациенты и снимки видны только после входа</div>
+    <h2 id="l-title">Вход</h2>
+    <p class="lwho" id="l-who"></p>
+    <div class="lrole" id="l-role" role="group" aria-label="Кто входит">
+      <button type="button" data-r="doctor">
+        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+          ><path pathLength="1" d="M18 12C24 6 28 11 32 11S40 6 46 12C53 19 50 29 47 36C45 44 46 57 41 57C36 57 37 42 32 42S28 57 23 57C18 57 19 44 17 36C14 29 11 19 18 12Z"/><path pathLength="1" d="M23 21C24 18 27 17 29 18"/></svg>
+        <span>Врач</span></button>
+      <button type="button" data-r="chief">
+        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+          ><path pathLength="1" d="M32 7L52 15V30C52 43 44 52 32 57C20 52 12 43 12 30V15Z"/><path pathLength="1" d="M22 40V33M32 40V22M42 40V28"/></svg>
+        <span>Главврач</span></button>
+    </div>
 
     <div id="l-step1">
       <label for="phone">Номер телефона</label>
@@ -212,62 +277,82 @@
 
     <div id="l-step2" hidden>
       <label for="code">Код из SMS</label>
-      <input id="code" type="text" inputmode="numeric" maxlength="4" placeholder="••••"
-             autocomplete="one-time-code">
+      <div class="lcode" id="l-cells"><input id="code" type="text" inputmode="numeric" maxlength="4"
+             autocomplete="one-time-code"><i></i><i></i><i></i><i></i></div>
       <div class="lerr" id="l-err2"></div>
       <label class="chk"><input type="checkbox" id="trust" checked> Запомнить этот компьютер</label>
       <button class="btn" id="do-login">Войти</button>
     </div>
-
-    <div class="hintbox">Демонстрационный доступ: любой номер, код <b>1234</b>.
-      Настоящей проверки нет — она появится вместе с сервером клиники.</div>
   </div>
 
-  <div class="hcred" id="cred">Демонстрационные данные</div>
-  <div class="hload" id="hload">Загрузка 3D-модели…</div>
+  <div class="hload" id="hload"></div>
 </section>
 
 <script src="/auth.js"></script>
-<script src="/i18n.js"></script>
-<!-- Цвета по типу находки — тот же справочник, что красит зубную карту в
-     разборе. Свои цвета на заставке разошлись бы с ней при первой правке. -->
-<script src="/finding-marks.js"></script>
+<script src="/backdrop.js"></script>
 <script src="/tooth-types.js"></script>
+<script src="/i18n-uz.js"></script>
+<script src="/i18n.js"></script>
 <script>
 /* ---- вход ---- */
 const $h = id => document.getElementById(id);
 const home = $h("home");
+actinaBackdrop.show(true, { host: home, quiet: true });
+$h("theme-btn").onclick = () => actinaTheme.toggle();
 
-function loginMode(on, reg) {
+/* Кто входит. Код спрашиваем при каждом входе, у обеих ролей. */
+let role = "doctor", signUp = false;
+const cells = [...document.querySelectorAll("#l-cells i")];
+function paintCode() {
+  const v = $h("code").value;
+  cells.forEach((c, i) => { c.textContent = v[i] ? "•" : ""; c.className = (v[i] ? "on" : "") + (i === Math.min(v.length, 3) ? " cur" : ""); });
+}
+function setRole(r) {
+  role = r;
+  $h("l-role").classList.toggle("chief", r === "chief");
+  document.querySelectorAll("#l-role button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.r === r)));
+}
+/* Шаг 1 — кто и номер, шаг 2 — код. */
+function step(n) {
+  $h("l-step1").hidden = n !== 1;
+  $h("l-step2").hidden = n !== 2;
+  $h("l-role").hidden = signUp || n !== 1;
+  $h("l-who").innerHTML = "";
+  if (n === 2) {
+    const who = document.createElement("span");
+    who.textContent = role === "chief" ? "Главврач" : "Врач";
+    $h("l-who").append(who, " · " + $h("phone").value.trim());
+  }
+  $h("code").value = $h("l-err1").textContent = $h("l-err2").textContent = "";
+  paintCode();
+}
+document.querySelectorAll("#l-role button").forEach(b => { b.onclick = () => { setRole(b.dataset.r); $h("phone").focus(); }; });
+
+function loginMode(on, reg, as) {
   home.classList.toggle("login-mode", on);
   if (on) {
     // Та же панель, другая подпись: шаги одинаковые (номер -> код), и
     // разводить их по двум формам значило бы написать вторую такую же.
-    $h("l-title").textContent = reg ? "Регистрация врача" : "Вход для врача";
-    $h("l-sub").textContent = reg
-      ? "Номер заводится при первом входе — отдельной анкеты нет"
-      : "Пациенты и снимки видны только после входа";
+    $h("l-title").textContent = reg ? "Регистрация" : "Вход";
+    // Главврач сам себя не заводит: регистрация только для врача.
+    signUp = !!reg;
+    setRole(reg ? "doctor" : as || actinaAuth.role() || "doctor");
+    step(1);
     setTimeout(() => { if (home.classList.contains("login-mode")) $h("phone").focus(); }, 650);
   }
 }
 
-$h("h-open").onclick = () => {
-  // Уже входил — не спрашиваем заново.
-  if (actinaAuth.read()) { location.href = "/patients"; return; }
-  loginMode(true, false);
-};
+$h("h-open").onclick = $h("h-top").onclick = () => loginMode(true, false);
 $h("h-reg").onclick = () => loginMode(true, true);
-$h("l-back").onclick = () => loginMode(false);
+$h("l-back").onclick = () => $h("l-step2").hidden ? loginMode(false) : step(1);
 document.addEventListener("keydown", ev => {
   if (ev.key === "Escape" && home.classList.contains("login-mode")) loginMode(false);
 });
 
 $h("get-code").onclick = () => {
   const v = $h("phone").value.replace(/\D/g, "");
-  if (v.length < 9) { $h("l-err1").textContent = "Введите номер телефона целиком."; return; }
-  $h("l-err1").textContent = "";
-  $h("l-step1").hidden = true;
-  $h("l-step2").hidden = false;
+  if (v.length < 9) { $h("l-err1").textContent = "Неполный номер"; return; }
+  step(2);
   $h("code").focus();
 };
 $h("phone").addEventListener("keydown", ev => {
@@ -275,21 +360,34 @@ $h("phone").addEventListener("keydown", ev => {
 });
 
 function doLogin() {
+  // Демо-код один на всех: SMS никто не шлёт, проверки на сервере нет.
   if ($h("code").value.trim() !== "1234") {
-    $h("l-err2").textContent = "Код не подошёл. В демонстрации это 1234.";
+    $h("l-err2").textContent = "Неверный код";
+    $h("code").value = "";
+    paintCode();
+    $h("l-cells").classList.remove("bad");
+    void $h("l-cells").offsetWidth;            // иначе повторная ошибка не дрогнет
+    $h("l-cells").classList.add("bad");
     return;
   }
-  actinaAuth.start($h("phone").value.trim(), $h("trust").checked);
+  actinaAuth.start($h("phone").value.trim(), $h("trust").checked, role);
   location.href = actinaAuth.afterLogin();
 }
 $h("do-login").onclick = doLogin;
+$h("code").addEventListener("input", () => {
+  $h("code").value = $h("code").value.replace(/\D/g, "");
+  $h("l-err2").textContent = "";
+  paintCode();
+  if ($h("code").value.length === 4) setTimeout(doLogin, 180);   // последнюю точку надо успеть увидеть
+});
 $h("code").addEventListener("keydown", ev => {
   if (ev.key === "Enter") { ev.preventDefault(); doLogin(); }
 });
 
 // На главную попадают и по редиректу с защищённого экрана — тогда панель
 // входа открыта сразу, иначе врач не понимает, почему его вернуло.
-if (new URLSearchParams(location.search).get("login") === "1") loginMode(true);
+const want = new URLSearchParams(location.search).get("login");
+if (want) loginMode(true, false, want === "chief" ? "chief" : "");
 </script>
 
 <script type="importmap">
@@ -307,34 +405,11 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 const $ = id => document.getElementById(id);
 
-/* «31 зубов» режет глаз на первом же экране. Правило русского счёта:
-   1 зуб, 2-4 зуба, 5-20 зубов, дальше по последней цифре. */
-function plural(n, one, few, many) {
-  const a = Math.abs(n) % 100, b = a % 10;
-  if (a > 10 && a < 20) return many;
-  if (b > 1 && b < 5) return few;
-  return b === 1 ? one : many;
-}
-
-/* Числа на главной — измеренные, а не рекламные. Количество зубов берём с
-   того самого кейса, который открывает кнопка «Посмотреть демо-кейс», а
-   строку про точность отдаёт сервер той же функцией, что печатает её в
-   PDF. Если кейса нет, блок фактов молчит: выдумывать числа на первом
-   экране нельзя, по ним судят обо всём остальном. */
 // Зубы, которые разбор считает пригодными. Заставка рисует только их.
 let usable = null;
-/* Уровень находок на зуб: {FDI: "alert"|"warning"|"info"}. Приходит из
-   /api/cbct/info вместе со списком зубов — заставка красит ими зубы ТЕМИ
-   ЖЕ цветами, какими лента находок красит строки. Цвета берутся из
-   app.css (--lv-k / --lv-v), чтобы шкала была одна на весь продукт. */
-let levels = {};
-/* Коды находок на зуб: {FDI: ["bone_loss", …]}. Красим зубы ПО ТИПУ
-   находки, а не только по важности: одного жёлтого зуба на заставке мало,
-   чтобы понять, что система вообще что-то нашла, а шесть разноцветных
-   сразу говорят, что находки РАЗНЫЕ — и что у каждой свой смысл. */
-let codes = {};
 
-async function facts() {
+/* Кейс для заставки и список пригодных зубов в нём. */
+async function pickCase() {
   let ex;
   try {
     ex = await fetch("/api/cbct/examples").then(r => r.json());
@@ -344,7 +419,7 @@ async function facts() {
   // вариантом — на машине без снимков клиники других кейсов нет.
   const all = ex.examples || [];
   const first = all.find(e => e.showcase) || all[0];
-  if (!first) { $("facts").hidden = true; return null; }
+  if (!first) return null;
   try {
     const info = await fetch(`/api/cbct/info/${encodeURIComponent(first.case_id)}`)
       .then(r => r.ok ? r.json() : null);
@@ -352,17 +427,6 @@ async function facts() {
       // Берём то, с чем работает РАЗБОР: в маске может лежать зуб-огрызок,
       // который слой находок исключает как недостоверный.
       usable = info.teeth_usable || null;
-      levels = info.teeth_levels || {};
-      codes = info.teeth_codes || {};
-      const n = (usable || info.teeth_present || []).length;
-      if (n) {
-        $("f-teeth").textContent = String(n);
-        $("f-teeth-w").textContent = plural(n, "зуб", "зуба", "зубов");
-      }
-      if (info.metrics_short) {
-        $("f-acc").textContent = info.metrics_short.charAt(0).toUpperCase()
-                               + info.metrics_short.slice(1);
-      }
     }
   } catch (e) {}
   return first.case_id;
@@ -406,17 +470,21 @@ async function hero(caseId) {
     if (half) orthoHalf = half;
     const w = host.clientWidth || 1, h = host.clientHeight || 1;
     const a = w / h;
-    camera.left = -orthoHalf * a;
-    camera.right = orthoHalf * a;
-    camera.top = orthoHalf;
-    camera.bottom = -orthoHalf;
+    // На низком экране текст занимает большую долю высоты — модель мельче,
+    // иначе ветви челюсти заходят за кнопки.
+    const k = orthoHalf * Math.max(1, Math.min(1.3, 800 / h));
+    camera.left = -k * a;
+    camera.right = k * a;
+    camera.top = k;
+    camera.bottom = -k;
   }
 
+  /* Заголовок сверху по центру, модель под ним: сдвигаем КАДР вниз, а не
+     модель. Сдвинутая модель крутилась бы не вокруг своей оси. */
   function frameShift() {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
-    if (w > 760) camera.setViewOffset(w, h, -w * 0.17, 0, w, h);
-    else camera.clearViewOffset();
+    camera.setViewOffset(w, h, 0, -h * 0.11, w, h);
   }
 
   /* СВЕТ НЕЙТРАЛЬНЫЙ, как в макете.
@@ -431,11 +499,11 @@ async function hero(caseId) {
      неё бумажный силуэт. */
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 0.9));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x3c3c3c, 0.9));
   const key = new THREE.DirectionalLight(0xffffff, 0.8);
   key.position.set(1, 1.2, 1.5);
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0x9fb4d6, 0.35);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.35);
   fill.position.set(-1.5, 0.3, -1);
   scene.add(fill);
 
@@ -460,8 +528,20 @@ async function hero(caseId) {
      зубами что-то ещё есть. Остальное (пазухи, пульпа, реставрации)
      заставку только засоряет: разбирают их во вьюере. */
   const SHOW = ["mandible", "maxilla", "nerve"];
-  const teethMeshes = [];           // зубы: по ним переключается раскраска
-  const NERVE = 0xf08aa6;          // тот же розовый, что в макете
+  // Материал один на слой: смена темы перекрашивает три объекта, а не сотню.
+  const mat = {
+    teeth: {},             // по одному на тип зуба: резец, клык, премоляр, моляр
+    nerve: new THREE.MeshStandardMaterial({ roughness: 0.5 }),
+    bone: null,
+  };
+  const toothMat = fdi => {
+    const ty = toothTypes.typeOf(fdi), key = ty ? ty.key : "other";
+    if (!mat.teeth[key]) {
+      mat.teeth[key] = new THREE.MeshStandardMaterial({ roughness: 0.38, metalness: 0 });
+      mat.teeth[key].userData.color = ty ? ty.color : "#f4f4f4";
+    }
+    return mat.teeth[key];
+  };
   root.traverse(o => {
     if (!o.isMesh) return;
     const nm = o.name || "";
@@ -486,26 +566,9 @@ async function hero(caseId) {
     // физический материал с clearcoat в этой сцене уходил в чёрное —
     // отражать ему нечего, а разбираться с окружением ради заставки
     // дороже, чем она стоит.
-    /* Зуб с находкой красится ПО ТИПУ находки. Это не декорация: на
-       первом экране человек должен увидеть не «красивый череп», а что
-       разбор что-то нашёл, где именно и что находки разные. Цвет берётся
-       из общего справочника (`finding-marks.js`) — того же, которым
-       красится зубная карта в разборе.
-
-       Зуб без находок остаётся эмалевым: красить всё подряд значило бы
-       сказать, что проблема у каждого. */
-    const fdi = tooth ? nm.slice(6) : null;
-    const mark = tooth && window.findingMarks
-      ? findingMarks.markOf(codes[fdi]) : null;
-    if (tooth) teethMeshes.push({ mesh: o, fdi, mark });
-    o.material = tooth
-      ? new THREE.MeshStandardMaterial({
-          color: mark ? new THREE.Color(mark.color) : 0xf6f3ee,
-          roughness: mark ? 0.42 : 0.38, metalness: 0,
-        })
-      : grp === "nerve"
-      ? new THREE.MeshStandardMaterial({ color: NERVE, roughness: 0.5 })
-      : new THREE.MeshStandardMaterial({
+    o.material = tooth ? toothMat(+nm.slice(6))
+      : grp === "nerve" ? mat.nerve
+      : (mat.bone ||= new THREE.MeshStandardMaterial({
           /* КОСТЬ — КАРКАСОМ В 7% НЕПРОЗРАЧНОСТИ.
 
              Тот же вид, что даёт во вьюере галочка «каркас» с ползунком
@@ -533,10 +596,10 @@ async function hero(caseId) {
              Аддитивное смешивание отброшено отдельно: оно съедает тонкую
              альвеолярную кость вокруг корней, и зубы выглядят висящими,
              хотя в данных сидят в кости (медиана 2.0 мм, максимум 3.1). */
-          color: 0xaeb6c2, roughness: 0.8, metalness: 0,
+          roughness: 0.8, metalness: 0,
           transparent: true, opacity: 0.07, depthWrite: false,
           side: THREE.DoubleSide, wireframe: true,
-        });
+        }));
     if (!tooth) o.renderOrder = -1;   // кость — фоном, до зубов
   });
 
@@ -553,12 +616,16 @@ async function hero(caseId) {
   const box = new THREE.Box3();          // зубы: центр композиции
   const shown = new THREE.Box3();        // всё видимое: размер кадра
   const incisors = new THREE.Box3();     // резцы: по ним ищем, где лицо
+  const upTop = [], upMid = [], loMid = [];   // высоты зубов по челюстям
   root.traverse(o => {
     if (!o.isMesh || !o.visible) return;
     shown.expandByObject(o);
     const nm = o.name || "";
     if (!nm.startsWith("tooth_")) return;
-    box.expandByObject(o);
+    const tb = new THREE.Box3().setFromObject(o);
+    box.union(tb);
+    if (+nm[6] <= 2) { upTop.push(tb.max.y); upMid.push((tb.min.y + tb.max.y) / 2); }
+    else loMid.push((tb.min.y + tb.max.y) / 2);
     if ([11, 21, 31, 41].includes(+nm.slice(6))) incisors.expandByObject(o);
   });
   if (box.isEmpty()) box.setFromObject(root);
@@ -566,6 +633,12 @@ async function hero(caseId) {
   const size = box.getSize(new THREE.Vector3());
   const shownSize = shown.getSize(new THREE.Vector3());
   const mid = box.getCenter(new THREE.Vector3());
+  /* ВЫСОТА — ПО МЕДИАНЕ ЗУБОВ, а не по общему габариту. Одна оторванная
+     компонента маски (на демо-кейсе это кусок зуба 28 в четырёх
+     сантиметрах над рядом) поднимала и центр кадра, и плоскость отсечения:
+     над зубами оставались обрывки черепа, и они лезли под заголовок. */
+  const median = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
+  if (upMid.length && loMid.length) mid.y = (median(upMid) + median(loMid)) / 2;
   root.position.sub(mid);
 
   const pivot = new THREE.Group();
@@ -589,7 +662,7 @@ async function hero(caseId) {
   if (!fwd) fwd = new THREE.Vector3(0, 0, 1);
 
   // Трёхчетвертной вид: прямо в лоб челюсть читается плоско, поэтому
-  // отходим от направления на лицо на 35° вокруг вертикали.
+  // отходим от направления на лицо на 23° вокруг вертикали.
   // Высота кадра — по самому длинному габариту видимой модели, с полями:
   // модель вращается, и в профиль она шире, чем анфас.
   /* Половина кадра — РАДИУС вокруг точки вращения, а не габарит модели.
@@ -609,7 +682,8 @@ async function hero(caseId) {
      поэтому при вращении срез остаётся горизонтальным и выглядит как
      обычная обрезка поля зрения КЛКТ — врач видит такие снимки каждый
      день. Разбор при этом получает модель целиком. */
-  const topY = box.max.y - mid.y + size.y * 0.12;
+  // 5 мм над корнями: видно, что верхние зубы сидят в кости, и не больше.
+  const topY = (upTop.length ? median(upTop) : box.max.y) - mid.y + 5;
   const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), topY);
   renderer.localClippingEnabled = true;
   root.traverse(o => { if (o.isMesh && o.material) o.material.clippingPlanes = [clip]; });
@@ -643,10 +717,10 @@ async function hero(caseId) {
      которую жаловались. Края ветвей уходят за кадр, и это читается как
      обрезка поля зрения КЛКТ, а не как сбой.
      maxR / loY / hiY замерены выше и оставлены в отладке. */
-  const half = Math.max(size.x, size.z) * 1.0;
+  const half = Math.max(size.x, size.z) * 0.86;
   const d = Math.max(size.x, size.z) * 6.2;       // у орто расстояние только
   camera.position.copy(fwd)                       // задаёт ракурс
-    .applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.61)
+    .applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.4)
     .multiplyScalar(d)
     .add(new THREE.Vector3(0, d * 0.33, 0));
   camera.lookAt(0, 0, 0);
@@ -654,44 +728,47 @@ async function hero(caseId) {
   frameShift();
   camera.updateProjectionMatrix();
 
-  /* ДВА РЕЖИМА РАСКРАСКИ.
+  /* ТЕМА КРАСИТ И МОДЕЛЬ. Белый зуб на белом фоне держится только на
+     светотени, поэтому в светлой теме эмаль чуть серее, экспозиция ниже, а
+     каркас кости тёмный: светлая сетка на белом пропадает целиком.
 
-     «Находки» — что система нашла на этом снимке. «Тип зуба» — что она
-     вообще различает: тридцать зубов, у каждого свой номер и своя роль в
-     ряду. Второе на раскраске находок не видно, а именно на нём стоят все
-     измерения: расстояние считается ДО зуба 46, а не «до какого-то».
-
-     ПО УМОЛЧАНИЮ — «ТИП ЗУБА». Первым экраном человек должен увидеть, что
-     система разбирает ряд поимённо; находки на чужом снимке ему ничего не
-     говорят, пока он не знает, по чему они посчитаны. Подписи к цветам
-     (резцы, клыки, премоляры, моляры) с заставки убраны намеренно: четыре
-     строки служебного текста спорят с заголовком, а разница между
-     передними и жевательными зубами на модели видна и без подписи. */
-  const ENAMEL = new THREE.Color(0xf6f3ee);
-  function paintTeeth(mode) {
-    for (const t of teethMeshes) {
-      let color = ENAMEL, lit = false;
-      if (mode === "find" && t.mark) { color = new THREE.Color(t.mark.color); lit = true; }
-      if (mode === "type" && window.toothTypes) {
-        const ty = toothTypes.typeOf(t.fdi);
-        if (ty) { color = new THREE.Color(ty.color); lit = true; }
-      }
-      t.mesh.material.color.copy(color);
-      t.mesh.material.roughness = lit ? 0.42 : 0.38;
+     Зубы цветные ПО ТИПУ, палитра общая с разбором (tooth-types.js):
+     резец, клык, премоляр, моляр. Всё остальное на экране чёрно-белое,
+     поэтому цвет достаётся только модели. */
+  function paint() {
+    const dark = actinaTheme.value === "dark";
+    for (const m of Object.values(mat.teeth)) {
+      m.color.set(m.userData.color);
+      // Тон-маппинг и свет выбеливают пастель — возвращаем насыщенность.
+      m.color.offsetHSL(0, dark ? 0.12 : 0, dark ? -0.08 : -0.03);
+      // Комната-окружение светит со всех сторон и на белом фоне съедает
+      // тени между зубами — в светлой теме её вдвое меньше.
+      m.envMapIntensity = dark ? 0.8 : 0.6;
+      m.emissive.copy(m.color);          // свечение своим же цветом
     }
+    mat.nerve.color.set(dark ? 0x5b6a8c : 0x4a4a4a);
+    if (mat.bone) {
+      mat.bone.color.set(dark ? 0xb4c4e4 : 0x000000);
+      mat.bone.opacity = dark ? 0.07 : 0.055;
+    }
+    renderer.toneMappingExposure = dark ? 1.15 : 1.05;
   }
-
-  if (teethMeshes.length) {
-    const modes = $("hero-modes");
-    modes.hidden = false;
-    modes.addEventListener("click", ev => {
-      const b = ev.target.closest("button[data-mode]");
-      if (!b) return;
-      modes.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
-      paintTeeth(b.dataset.mode);
+  /* ПОДСВЕТКА ИДЁТ ПО ТИПАМ: резцы, клыки, премоляры, моляры — волной от
+     центра ряда к краям, круг за 6 секунд. Меняется одно число у четырёх
+     материалов в том же кадре, что и поворот: лишней нагрузки нет. */
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const waveOrder = toothTypes.TYPES.map(x => mat.teeth[x.key]);
+  function glow(now) {
+    const dark = actinaTheme.value === "dark";
+    const base = dark ? 0.16 : 0.08, peak = dark ? 0.6 : 0.32;
+    waveOrder.forEach((m, i) => {
+      if (!m) return;
+      const p = still ? 0 : Math.max(0, Math.cos((now / 6000 - i / 4) * 2 * Math.PI));
+      m.emissiveIntensity = base + peak * p * p;
     });
-    paintTeeth("type");
   }
+  paint();
+  document.addEventListener("themechange", paint);
 
   $("hload").hidden = true;
 
@@ -737,7 +814,6 @@ async function hero(caseId) {
      нулю: после броска модель плавно замедляется ровно до того оборота, с
      которого начала, и остановки-рывка между «отпустил» и «крутится
      само» не возникает. */
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const AUTO = still ? 0 : 0.0022;        // рад/кадр, спокойный оборот
   const cv = renderer.domElement;
   let drag = null;                        // последняя точка указателя
@@ -770,12 +846,21 @@ async function hero(caseId) {
   cv.addEventListener("pointercancel", release);
   cv.addEventListener("pointerleave", release);
 
-  (function loop() {
+  /* Спокойный оборот — 30 кадров, рукой — до 60. Окно без фокуса стоит и
+     рисует 2 кадра в секунду: открытая вкладка не должна греть машину. */
+  let last = 0;
+  (function loop(now = performance.now()) {
     requestAnimationFrame(loop);
-    if (!drag) {
-      pivot.rotation.y += spin;
-      spin += (AUTO - spin) * 0.04;       // возвращение к своему обороту
+    const focused = document.hasFocus();
+    const calm = !drag && Math.abs(spin - AUTO) < 0.0005;
+    if (now - last < (!focused ? 500 : calm ? 32 : 15)) return;
+    const k = Math.min((now - last) / 16.7, 6);       // скорость от времени
+    last = now;
+    if (!drag && focused) {
+      pivot.rotation.y += spin * k;
+      spin += (AUTO - spin) * Math.min(1, 0.04 * k);  // возвращение к своему обороту
     }
+    glow(now);
     renderer.render(scene, camera);
   })();
 
@@ -790,7 +875,7 @@ async function hero(caseId) {
 }
 
 (async () => {
-  const caseId = await facts();
+  const caseId = await pickCase();
   if (caseId) hero(caseId);
   else $("hload").textContent = "Кейсов пока нет";
 })();

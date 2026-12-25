@@ -1,489 +1,39 @@
 <meta charset="utf-8">
 <title>Actina — пациенты</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Тема — до стилей: иначе тёмная мигает белым экраном. -->
+<script src="/theme.js"></script>
+<script src="/buddy.js" defer></script>
 <link rel="stylesheet" href="/app.css">
 <!-- Проверка входа — до отрисовки: иначе на долю секунды виден
      чужой экран, а на показе это читается как сбой. -->
 <script src="/auth.js"></script>
 <script src="/doctor.js"></script>
 <script>actinaAuth.guard();</script>
-<style>
-  /* Только то, что относится к этому экрану. Общее — в app.css: палитра и
-     типографика раньше были скопированы в каждую страницу и уже начали
-     расходиться между собой. */
-  .bar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
-  .plist { display: flex; flex-direction: column; gap: 7px; }
-  /* Строка пациента по макету. Колонки фиксированы, а не «по содержимому»:
-     врач ведёт глазом по столбцу (кто — сколько лет — когда снимок — с чем
-     пришёл — что с разбором), и прыгающие колонки это чтение ломают.
-     Жалоба занимает всё оставшееся место: она длиннее всего и обрезается
-     многоточием, а не переносит строку. */
-  .prow {
-    display: grid; gap: 14px; align-items: center;
-    /* Возраст ушёл под имя, а освободившееся место занял столбец записи
-       на приём: на что человек записан — это то, ради чего список и
-       открывают утром. */
-    grid-template-columns: 44px minmax(190px, 230px) 130px minmax(0, 1fr)
-                           150px minmax(165px, auto);
-    min-height: 66px;
-    background: var(--panel); border: 1px solid var(--line);
-    border-radius: var(--r); padding: 11px 15px; text-align: left; width: 100%;
-    color: inherit; transition: border-color .18s, background .18s, transform .18s;
-  }
-  .prow:hover {
-    border-color: rgba(47,196,178,.45); background: var(--panel-2);
-    transform: translateX(3px);
-  }
-  /* ---- окно (новый пациент, новый снимок) ----
-
-     БЫЛО ПАНЕЛЬЮ У ПРАВОГО КРАЯ. Задумка была в том, чтобы список
-     оставался на месте и было видно, куда вернёшься. На приёме вышло
-     иначе: заведение карточки и загрузка снимка — это не «посмотреть
-     рядом», а отдельный шаг, который надо довести до конца, и панель у
-     края экрана читалась как подсказка сбоку. Окно по центру говорит
-     «сейчас занимаемся этим» однозначно, и места в нём хватает на две
-     колонки полей вместо одной.
-
-     Центрируется `inset: 0` плюс `margin: auto` — так окно стоит по
-     центру и по горизонтали, и по вертикали, и при этом остаётся
-     высотой по содержимому. */
-  .shade { position: fixed; inset: 0; z-index: 40; background: rgba(6, 9, 13, .68);
-           backdrop-filter: blur(2px); animation: shfade .2s ease; }
-  @keyframes shfade { from { opacity: 0; } }
-  .drawer {
-    position: fixed; inset: 0; z-index: 41; margin: auto;
-    width: min(620px, calc(100vw - 28px));
-    height: max-content; max-height: calc(100vh - 56px); overflow: auto;
-    padding: 22px 24px 24px;
-    background: var(--panel); border: 1px solid var(--line-2);
-    border-radius: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
-    animation: drin .22s cubic-bezier(.2, .7, .2, 1);
-  }
-  @keyframes drin { from { transform: translateY(10px) scale(.985); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) {
-    .drawer, .shade { animation: none; }
-  }
-  .dr-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 4px; }
-  .dr-head h2 { flex: 1; margin: 0; font-size: 19px; font-weight: 600; }
-  .dr-x {
-    border: 0; background: none; color: var(--muted); font-size: 15px;
-    padding: 4px 8px; border-radius: 8px;
-  }
-  .dr-x:hover { background: var(--panel-2); color: var(--text); }
-  /* В окне форма идёт в две колонки: фамилия и имя, год и пол, телефон
-     и карта — это пары, и на одной строке они читаются как пары. Поля,
-     которым нужна вся ширина (заметка, повод записи), помечены `.wide`. */
-  .drawer .form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
-  .drawer .form label { display: block; font-size: 12.5px; color: var(--muted); }
-  .drawer .form label .field { margin-top: 5px; }
-  .drawer .form .wide { grid-column: 1 / -1; }
-  @media (max-width: 560px) { .drawer .form { grid-template-columns: 1fr; } }
-
-  /* Подзаголовок окна: одна строка о том, что здесь делают. */
-  .dr-sub { color: var(--muted); font-size: 12.5px; margin: -2px 0 16px; }
-  /* Разделитель с подписью: анкета -> запись на приём. Без него восемь
-     полей подряд читаются как одна длинная форма без начала и конца. */
-  .dr-sep {
-    grid-column: 1 / -1; display: flex; align-items: center; gap: 10px;
-    margin: 4px 0 -2px; font-size: 10.5px; text-transform: uppercase;
-    letter-spacing: .09em; color: var(--dim); font-weight: 600;
-  }
-  .dr-sep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-
-  /* ---- карточка пациента ---- */
-  .crumb { margin-bottom: 10px; }
-  .btn-ghost.sm { padding: 5px 11px; font-size: 12.5px; border-radius: 8px; }
-  .ph-card {
-    display: flex; gap: 18px; align-items: center; flex-wrap: wrap;
-    padding: 16px 18px;
-  }
-  .ph-who { min-width: 0; }
-  .ph-card h2 { margin: 0; font-size: 23px; letter-spacing: -.4px; font-weight: 600; }
-  .ph-card .sub { margin-top: 3px; }
-  .av.av-lg { width: 72px; height: 72px; font-size: 24px; }
-  /* Аллергия и хронические болезни стоят в ШАПКЕ, а не только в анкете:
-     это то, что смотрят до укола, а не листая вкладки. */
-  .chips2 { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
-  .chips2 .c {
-    background: var(--panel-2); border: 1px solid var(--line);
-    border-radius: 9px; padding: 4px 10px; font-size: 12.5px;
-  }
-  .chips2 .c small { color: var(--dim); margin-right: 6px; }
-  .chips2 .c.flag { border-color: rgba(214,163,39,.5); }
-  .chips2 .c.flag small { color: var(--warn); }
-
-  /* Имя `pgrid` в этом файле уже занято сеткой фотопротокола, и её
-     правило объявлено НИЖЕ — оно выигрывало, и карточки анкеты вставали
-     по 210 px вместо трети ширины. Поэтому своё имя. */
-  .anketa {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px; margin-bottom: 12px;
-  }
-  @media (max-width: 1000px) { .anketa { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 680px) { .anketa { grid-template-columns: 1fr; } }
-  .pcard h3 {
-    font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase;
-    color: var(--accent); margin: 0 0 10px; font-weight: 600;
-  }
-  .kv2 {
-    display: grid; grid-template-columns: 120px minmax(0, 1fr);
-    gap: 7px 12px; font-size: 13px; margin: 0;
-  }
-  .kv2 dt { color: var(--dim); }
-  .kv2 dd { margin: 0; overflow-wrap: anywhere; }
-  .kv2 dd.warn { color: var(--warn); }
-  .pnote .note { min-height: 78px; resize: vertical; font: inherit; }
-  .note-st { font-size: 11.5px; color: var(--dim); margin-top: 6px; min-height: 14px; }
-
-  .phead { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-  .phead h1 { margin: 0; font-size: 24px; letter-spacing: -.4px; font-weight: 600; }
-  .phead-n {
-    font: 500 12px var(--mono); color: var(--muted); background: var(--panel-2);
-    border-radius: 999px; padding: 2px 9px;
-  }
-  .btn.nowrap { white-space: nowrap; }
-  .search { margin-bottom: 12px; }
-  .pnm { min-width: 0; display: block; }
-  /* Метка «пример» вынесена из имени: внутри обрезаемого по ширине имени
-     она сама превращалась в многоточие. */
-  .pnm-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .pnm-top .badge-ex { margin: 0; flex: none; }
-  /* Длинная фамилия не должна переносить строку: от переноса едет вся
-     сетка колонок, и соседние строки перестают читаться столбцом. */
-  .pname {
-    font-size: 14.5px; font-weight: 600; display: block;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .pcard-no { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
-  .pnm .psub { display: block; font-size: 12px; color: var(--muted);
-               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* Запись на приём. Сегодняшняя выделена цветом акцента, будущая —
-     спокойным синим, у нового пациента — янтарная с пометкой: его ещё ни
-     разу не снимали, и к приёму готовятся иначе. */
-  .apt { display: inline-block; font-size: 12px; padding: 3px 9px;
-         border-radius: 999px; border: 1px solid var(--line);
-         color: var(--muted); white-space: nowrap; }
-  .apt b { font-weight: 600; }
-  .apt.soon { color: var(--accent); border-color: rgba(47,196,178,.45);
-              background: rgba(47,196,178,.12); }
-  .apt.later { color: #9db7ff; border-color: rgba(157,183,255,.35);
-               background: rgba(157,183,255,.10); }
-  .apt.new { color: var(--lv-v); border-color: rgba(214,163,39,.45);
-             background: rgba(214,163,39,.12); }
-  .apt-none { color: var(--dim); }
-  .pac { min-width: 0; }
-  @media (max-width: 1100px) { .pac { display: none; } }
-  /* Заголовок группы дня. Та же черта, что у разделов карточки: видно,
-     что ниже есть ещё, и ничего не спрятано. */
-  .pgh { display: flex; align-items: center; gap: 9px;
-         margin: 18px 2px 7px; font-size: 11.5px; font-weight: 600;
-         letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
-  .pgh:first-child { margin-top: 2px; }
-  .pgh b { font-size: 11px; padding: 0 7px; border-radius: 999px;
-           background: rgba(255,255,255,.07); color: var(--text);
-           letter-spacing: 0; }
-  .pgh::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--line); }
-  .page-col { font-size: 13px; color: var(--muted); white-space: nowrap; }
-  .pwhen { font-size: 13px; color: var(--muted); white-space: nowrap; }
-  .pwhen b { font-family: var(--mono); font-weight: 500; color: var(--text); }
-  /* Жалоба курсивом — это слова пациента, а не наш текст. */
-  .pcmp {
-    font-style: italic; color: #c1cad6; font-size: 13px;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .fchips { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 14px; }
-  .fchip {
-    font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px;
-    border: 1px solid var(--line); background: var(--panel); color: var(--muted);
-    cursor: pointer; display: inline-flex; gap: 7px; align-items: center;
-  }
-  .fchip b { font-weight: 600; font-size: 12px; padding: 0 6px;
-             border-radius: 999px; background: rgba(255,255,255,.07);
-             color: var(--text); }
-  .fchip:hover { border-color: var(--accent); color: var(--text); }
-  .fchip[aria-selected="true"] { background: rgba(47,196,178,.14);
-    border-color: var(--accent); color: var(--accent); }
-  .fchip[aria-selected="true"] b { background: rgba(47,196,178,.25);
-    color: var(--accent); }
-
-  .prt { text-align: right; font-size: 12.5px; white-space: nowrap; }
-  /* Состояние разбора — капителью: это служебная строка, и она не должна
-     спорить с жалобой пациента за внимание. */
-  .prt .st2 { color: var(--dim); display: block; margin-top: 3px;
-              font-size: 10.5px; text-transform: uppercase;
-              letter-spacing: .07em; }
-  .prt .st2.done { color: var(--ok); }
-  .dot {
-    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-    margin: 0 4px 0 0; vertical-align: 0;
-  }
-  .dot.k { background: var(--lv-k); } .dot.v { background: var(--lv-v); }
-  .dot.n { background: var(--lv-n); }
-  .dot + span { margin-right: 8px; color: var(--muted); }
-
-  /* Портрет. По списку из двадцати фамилий глаз цепляется за лицо раньше,
-     чем читает буквы, — и запоминает карточку по нему. Рисунок свой у
-     каждого пациента и всегда один и тот же: см. `avatar.js`. */
-  .av {
-    width: 40px; height: 40px; border-radius: 50%; flex: none;
-    background: var(--panel-2) center / cover no-repeat;
-  }
-
-  .pkinds { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
-  .pkinds .chip { font-size: 9.5px; padding: 2px 7px; }
-
-  @media (max-width: 1000px) {
-    .prow { grid-template-columns: 44px minmax(0, 1fr) auto;
-            grid-template-areas: "av nm rt" "cm cm cm"; }
-    .prow > :nth-child(1) { grid-area: av; }
-    .prow > :nth-child(2) { grid-area: nm; }
-    .prow > :nth-child(3), .prow > :nth-child(4) { display: none; }
-    .prow > :nth-child(5) { grid-area: cm; }
-    .prow > :nth-child(6) { grid-area: rt; }
-  }
-
-  .chips { display: flex; gap: 5px; }
-  .alarm { font-size: 11.5px; color: var(--warn); white-space: nowrap; }
-  .when { font-size: 12px; color: var(--dim); white-space: nowrap; }
-  .badge-ex {
-    font-size: 10.5px; color: var(--dim); border: 1px dashed var(--line);
-    border-radius: 999px; padding: 2px 8px; margin-left: 7px; font-weight: 400;
-  }
-
-  .pt-head { margin-bottom: 16px; }
-  .pt-head h2 { margin: 0; font-size: 21px; letter-spacing: -.3px; }
-  .grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 12px; align-items: start; }
-  @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
-
-  .study {
-    display: grid; grid-template-columns: auto 1fr auto auto; gap: 12px;
-    align-items: center; padding: 11px 13px; border-radius: 10px;
-    border: 1px solid var(--line); background: var(--panel-2);
-    margin-bottom: 7px; width: 100%; text-align: left; color: inherit;
-  }
-  .study:hover { border-color: rgba(53,201,224,.4); }
-  /* Архивная строка: тот же вид, но не кликается и приглушена — её держат
-     в списке ради истории, а не для открытия. */
-  .study.flat { cursor: default; opacity: .72; }
-  .study.flat:hover { border-color: var(--line); }
-  /* «Открыть разбор» прямо в строке снимка: по макету строка ведёт себя
-     кнопкой. Вся строка и так ссылка, но без видимой кнопки врач на приёме
-     не понимает, что разбор уже посчитан и его можно открыть. */
-  .study .go {
-    font-size: 12.5px; padding: 6px 12px; border-radius: 8px; white-space: nowrap;
-    background: var(--accent); color: var(--accent-ink); font-weight: 600;
-  }
-  .study:hover .go { filter: brightness(1.08); }
-  .cover {
-    display: grid; grid-template-columns: auto 1fr; gap: 11px; align-items: start;
-    padding: 9px 0; border-bottom: 1px solid var(--line);
-  }
-  .cover:last-child { border-bottom: none; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 6px; flex: none; }
-  .dot.y { background: var(--ok); }
-  .dot.n { background: #3a3540; }
-
-  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .form label { display: flex; flex-direction: column; gap: 5px; font-size: 12px;
-                color: var(--muted); }
-  .form .wide { grid-column: 1 / -1; }
-  .drop {
-    grid-column: 1/-1; border: 1.5px dashed var(--line-2); border-radius: 12px;
-    padding: 26px 22px; text-align: center; color: var(--muted); font-size: 13px;
-    background: rgba(255,247,237,.015); cursor: pointer;
-    transition: border-color .15s, background .15s;
-  }
-  .drop:hover { border-color: var(--line-2); background: rgba(53,201,224,.03); }
-  .drop.over { border-color: var(--cyan); background: rgba(53,201,224,.08); }
-  .drop.has { border-style: solid; border-color: rgba(47,196,178,.5);
-              background: rgba(47,196,178,.06); }
-  .drop b { color: var(--text); display: block; margin-bottom: 4px; font-size: 14px; }
-  /* Стрелка над текстом: зона перетаскивания без знака читается как рамка
-     с подписью, и на приёме в неё не тянут — нажимают мимо. */
-  .drop .ico {
-    display: block; width: 34px; height: 34px; margin: 0 auto 10px;
-    border-radius: 50%; border: 1px solid var(--line-2); color: var(--muted);
-    line-height: 32px; font-size: 16px;
-  }
-  .drop.has .ico { border-color: rgba(47,196,178,.5); color: var(--accent); }
-  /* Выбранные файлы — списком с размером: «выбрано 3 файла» не отвечает на
-     вопрос, те ли это файлы, а на приёме путают папки соседних пациентов. */
-  .flist { grid-column: 1/-1; display: flex; flex-direction: column; gap: 4px;
-           font-size: 12px; color: var(--muted); }
-  .flist div { display: flex; gap: 8px; }
-  .flist span { color: var(--dim); font-family: var(--mono); white-space: nowrap; }
-  .flist i { font-style: normal; overflow: hidden; text-overflow: ellipsis;
-             white-space: nowrap; }
-  /* Полоса загрузки: файл КЛКТ уходит минутами, и без неё окно выглядит
-     зависшим — врач жмёт «Загрузить» второй раз. */
-  .upbar { grid-column: 1/-1; height: 4px; border-radius: 3px;
-           background: var(--panel-3); overflow: hidden; }
-  .upbar i { display: block; height: 100%; background: var(--accent);
-             transition: width .2s ease; }
-  .err { color: var(--bad); font-size: 12.5px; }
-
-  /* Плитки с цифрами: главное состояние читается за секунду, до чтения
-     текста. Врач сначала спрашивает «сколько и насколько срочно». */
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-           gap: 10px; margin-bottom: 14px; }
-  .tile {
-    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
-    padding: 12px 14px;
-  }
-  .tile .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em;
-             color: var(--dim); }
-  .tile .v { font-size: 22px; font-weight: 600; margin-top: 3px; line-height: 1.1; }
-  .tile .s { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
-  .tile.warn .v { color: var(--warn); }
-  .tile.ok .v { color: var(--ok); }
-
-  /* Заголовок раздела карточки. Вкладок здесь нет: они прятали снимок —
-     то, ради чего карточку и открывают, — за кликом по пятой из них.
-     Разделы отбиваются заголовком с чертой: видно, что ниже есть ещё, и
-     ничего не спрятано. */
-  .sect {
-    display: flex; align-items: center; gap: 9px;
-    margin: 26px 0 11px; font-size: 12px; font-weight: 600;
-    letter-spacing: .09em; text-transform: uppercase; color: var(--muted);
-    scroll-margin-top: 76px;        /* шапка липкая: без этого заголовок
-                                       раздела уезжает под неё */
-  }
-  .sect::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--line); }
-  .sect .n {
-    font-size: 10.5px; background: rgba(53,201,224,.16); color: var(--cyan);
-    border-radius: 999px; padding: 1px 7px; letter-spacing: 0;
-  }
-
-  /* Находка: заголовок читается сразу, основание — по запросу. Длинные
-     «на чём основано» в развёрнутом виде превращали ленту в простыню. */
-  .f-row {
-    border-left: 2px solid var(--line-2); padding: 8px 0 8px 11px;
-    margin-bottom: 8px; font-size: 12.5px; line-height: 1.5;
-  }
-  .f-row.warning { border-left-color: var(--warn); }
-  .f-row.alarm { border-left-color: var(--bad); }
-  .f-head { display: flex; gap: 7px; align-items: baseline; flex-wrap: wrap; }
-  .f-text { flex: 1; min-width: 220px; }
-  .f-more {
-    background: none; border: none; color: var(--dim); font-size: 11px;
-    padding: 0; text-decoration: underline dotted; cursor: pointer;
-  }
-  .f-more:hover { color: var(--cyan); }
-  .f-basis {
-    color: var(--dim); font-size: 11.5px; margin-top: 6px; padding-top: 6px;
-    border-top: 1px dashed var(--line); line-height: 1.5;
-  }
-  .role-h {
-    font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em;
-    color: var(--dim); margin: 16px 0 8px; font-weight: 600;
-  }
-  .role-h:first-child { margin-top: 0; }
-  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
-             align-items: start; }
-  @media (max-width: 1000px) { .two-col { grid-template-columns: 1fr; } }
-  .btn-sm {
-    float: right; background: rgba(255,247,237,.05); border: 1px solid var(--line);
-    color: var(--muted); border-radius: 7px; padding: 3px 10px; font-size: 11px;
-    text-transform: none; letter-spacing: 0;
-  }
-  .btn-sm:hover { color: var(--cyan); border-color: rgba(53,201,224,.4); }
-  .btn-sm:disabled { opacity: .5; cursor: default; }
-  .stage { margin-bottom: 14px; }
-  .stage-h { font-size: 13px; font-weight: 600; margin-bottom: 7px; }
-  .stage-h .dim { font-weight: 400; font-size: 11.5px; margin-left: 6px; }
-  .proc {
-    border-left: 2px solid var(--line-2); padding: 6px 0 6px 11px;
-    margin-bottom: 6px; font-size: 12.5px;
-  }
-  .why { color: var(--dim); font-size: 11.5px; margin-top: 3px; line-height: 1.45; }
-  .ai-block { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
-  .ai-sum { font-size: 12.5px; line-height: 1.5; margin: 0 0 12px; }
-
-  .find {
-    border-left: 2px solid var(--warn); padding: 7px 0 7px 11px;
-    margin-bottom: 8px; font-size: 12.5px; line-height: 1.45;
-  }
-  .src {
-    font-size: 10px; color: var(--dim); border: 1px solid var(--line);
-    border-radius: 5px; padding: 1px 5px; margin-right: 6px;
-  }
-  .tooth-tag {
-    display: inline-block; font-size: 10.5px; border: 1px solid var(--line-2);
-    border-radius: 5px; padding: 0 5px; margin-right: 4px; color: var(--muted);
-  }
-
-/* ---- фотопротокол ----
-   Сетка по позициям протокола, а не лента: пустой слот сам показывает,
-   чего в протоколе не хватает. Три колонки повторяют клиническую группировку
-   (лицо / ряд / окклюзионно) при девяти позициях. */
-.pgrid {
-  display: grid; gap: 12px; margin-top: 6px;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-}
-.pslot {
-  border: 1px dashed var(--line-2); border-radius: 12px; padding: 10px;
-  display: flex; flex-direction: column; gap: 8px; min-height: 150px;
-  background: var(--panel-2); transition: border-color .15s, background .15s;
-}
-.pslot.filled { border-style: solid; border-color: var(--line); }
-.pslot.busy { border-color: rgba(53, 201, 224, .5); }
-.pslot-h { font-size: 12.5px; color: var(--muted); font-weight: 600; }
-.pshot { position: relative; border-radius: 9px; overflow: hidden;
-         background: #0f0e12; }
-.pshot img {
-  display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
-  cursor: zoom-in;
-}
-.pshot-b {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 6px; padding: 5px 7px; font-size: 11.5px;
-}
-.pdel {
-  border: 1px solid var(--line); background: transparent; color: var(--muted);
-  border-radius: 7px; padding: 2px 7px; cursor: pointer; font-size: 12px;
-  line-height: 1.3;
-}
-.pdel:hover { color: var(--text); }
-/* Удаление подтверждается вторым нажатием той же кнопки: confirm() браузера
-   блокирует страницу, а снимков в протоколе девять. */
-.pdel.armed { color: #fca5a5; border-color: rgba(252, 165, 165, .5); }
-.pdrop {
-  display: flex; align-items: center; justify-content: center; text-align: center;
-  flex: 1; min-height: 46px; border-radius: 9px; cursor: pointer;
-  color: var(--muted); font-size: 12px; padding: 8px;
-  border: 1px dashed transparent;
-}
-.pdrop:hover { color: var(--text); border-color: var(--line-2); }
-
-.lightbox {
-  position: fixed; inset: 0; z-index: 50; background: rgba(8, 7, 10, .92);
-  display: flex; align-items: center; justify-content: center; padding: 28px;
-  cursor: zoom-out;
-}
-.lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; }
-.lb-close {
-  position: absolute; top: 16px; right: 20px; font-size: 26px; line-height: 1;
-  background: transparent; border: none; color: var(--muted); cursor: pointer;
-}
-.lb-close:hover { color: var(--text); }
-</style>
+<link rel="stylesheet" href="/patients.css">
+<link rel="stylesheet" href="/teeth.css">
 
 <script src="/vue.global.prod.js"></script>
+<script src="/i18n-uz.js"></script>
 <script src="/i18n.js"></script>
 <!-- Портреты пациентов: один генератор на список, карточку и шапку. -->
 <script src="/avatar.js"></script>
+<script src="/patient-note.js"></script>
+<script src="/papers.js"></script>
+<script src="/teeth.js"></script>
+<script src="/note-ai.js"></script>
 
 <div id="app">
   <header class="hdr">
     <a class="wm" href="/" title="На главную"><i></i>Actina</a>
-    <div class="brand">
-      <p>{{ subtitle }}</p>
-    </div>
-    <!-- Вкладок модальностей в шапке больше нет: в показе один трек, КЛКТ,
-         и строка «2D ОПТГ / Скан / Журнал» уводила с него на первом экране.
-         Экраны никуда не делись и открываются адресами /2d, /ios, /logs. -->
     <div class="hdr-right">
       <div id="lang-switch"></div>
+      <button class="icon-btn" type="button" @click="toggleTheme"
+              title="Сменить тему" aria-label="Сменить тему">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+          <circle cx="9" cy="9" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M9 1.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/></svg>
+      </button>
       <div class="who" id="who"></div>
     </div>
   </header>
@@ -491,486 +41,388 @@
   <main class="page">
     <!-- ---------------- список ---------------- -->
     <template v-if="view === 'list'">
+      <a class="icon-btn back" :href="home" :title="t('К блокам')" :aria-label="t('К блокам')">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+          ><path d="M16 10H4M9 5l-5 5 5 5"/></svg></a>
       <div class="phead">
         <h1>{{ t("Пациенты") }}</h1>
-        <span class="phead-n" v-if="shown.length">{{ shown.length }}</span>
-        <span style="flex:1"></span>
-        <button class="btn nowrap" @click="newOpen = !newOpen">+ {{ t("Новый пациент") }}</button>
+        <button class="btn" @click="openNew">{{ t("Новый пациент") }}</button>
       </div>
-      <input class="field search" v-model="query" @input="searchDebounced"
-             :placeholder="t('Поиск по фамилии, номеру карты или телефону')">
+      <label class="srch">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16.200 16.200L20.500 20.500"/></svg>
+          <input class="field search" type="search" v-model="query" @input="searchDebounced"
+             :placeholder="t('Фамилия, карта или телефон')"
+             :aria-label="t('Поиск по фамилии, номеру карты или телефону')"></label>
 
-      <!-- ФИЛЬТРЫ СПИСКА. На приёме врач ищет не «кого-нибудь», а один из
-           нескольких срезов: кого сегодня снимали, что осталось разобрать,
-           что уже подписано. Со счётчиком у каждого: ноль рядом с
-           «Подписано» — сам по себе ответ, и жать не нужно.
-           Фильтров ровно столько, сколько ЕСТЬ В ДАННЫХ: записи на приём и
-           архива у нас нет, и рисовать их пустыми было бы выдумкой. -->
+      <!-- Срезы списка. Пустые не показываем: девять кнопок, из которых
+           четыре с нулём, прячут нужную. Выбранный остаётся всегда. -->
       <div class="fchips" role="tablist" aria-label="Фильтр пациентов">
-        <button v-for="f in FILTERS" :key="f.key" class="fchip" role="tab"
+        <button v-for="f in liveFilters" :key="f.key" class="fchip" role="tab"
                 :aria-selected="filter === f.key" @click="setFilter(f.key)">
-          {{ t(f.label) }} <b>{{ counts[f.key] || 0 }}</b>
+          <span>{{ t(f.label) }}</span><b>{{ counts[f.key] || 0 }}</b>
         </button>
       </div>
 
-      <!-- Панель справа, а не форма в ленте: список под ней остаётся на
-           месте, и видно, куда вернёшься. Встроенная карточка раздвигала
-           список, и после сохранения врач искал, где он был. -->
-      <div class="shade" v-if="newOpen" @click="newOpen = false"></div>
-      <aside class="drawer" v-if="newOpen" @click.stop>
-        <div class="dr-head">
-          <h2>{{ t("Новый пациент") }}</h2>
-          <button class="dr-x" @click="newOpen = false" aria-label="Закрыть">✕</button>
-        </div>
-        <div class="dr-sub">{{ t("Карточку заводят в момент звонка — поэтому запись на приём здесь же, а не отдельным шагом") }}</div>
-        <!-- ПОЛЯ НЕ ДЕКОРАТИВНЫЕ. Отчество, пол, телефон и запись сервер
-             принимал и раньше (`PatientIn`), их просто не было в форме:
-             карточка заводилась куцей, а регистратура дозаполняла её
-             потом — то есть никогда. Пол к тому же нужен портрету в
-             списке, иначе он выбирается по хэшу. -->
-        <div class="form">
-          <label>{{ t("Фамилия") }}<input class="field" v-model="form.last_name"
-                 placeholder="обязательно" @keyup.enter="createPatient"></label>
-          <label>{{ t("Имя") }}<input class="field" v-model="form.first_name"></label>
-          <label>{{ t("Отчество") }}<input class="field" v-model="form.middle_name"></label>
-          <label>{{ t("Пол") }}
-            <select class="field" v-model="form.sex">
-              <option value="">не указан</option>
-              <option value="Ж">женский</option>
-              <option value="М">мужской</option>
-            </select>
-          </label>
-          <label>{{ t("Год рождения") }}<input class="field" type="number"
-                 v-model="form.birth_year" placeholder="например 1985"></label>
-          <label>{{ t("Телефон") }}<input class="field" type="tel"
-                 v-model="form.phone" placeholder="+998 "></label>
-          <label>{{ t("Номер карты") }}<input class="field" v-model="form.card_no"
-                 :placeholder="t('если ведёте свою нумерацию')"></label>
-          <label>{{ t("Откуда узнал о клинике") }}
-            <select class="field" v-model="form.source">
-              <option value="">не спрашивали</option>
-              <option>самообращение</option>
-              <option>рекомендация знакомых</option>
-              <option>направление врача</option>
-              <option>соцсети клиники</option>
-            </select>
-          </label>
-
-          <div class="dr-sep">{{ t("Запись на приём") }}</div>
-          <label>{{ t("Когда") }}<input class="field" type="datetime-local"
-                 v-model="form.appt_at"></label>
-          <label>{{ t("Повод") }}<input class="field" v-model="form.appt_reason"
-                 :placeholder="t('первичный приём')"></label>
-
-          <label class="wide">{{ t("Заметка") }}<input class="field"
-                 v-model="form.note"
-                 :placeholder="t('что важно помнить об этом пациенте')"></label>
-          <div class="wide" style="display:flex;gap:8px;justify-content:flex-end">
-            <button class="btn-ghost" @click="newOpen = false">{{ t("Отмена") }}</button>
-            <button class="btn" @click="createPatient" :disabled="saving">
-              {{ saving ? t('Сохраняем…') : t('Завести') }}</button>
-          </div>
-          <div class="wide err" v-if="formError">{{ formError }}</div>
-        </div>
-      </aside>
-
-      <div class="plist" v-if="shown.length">
-        <!-- ГРУППЫ ПО ДНЯМ. Утром врач смотрит не весь список, а «кто
-             сегодня» и «кто записан дальше»; всё остальное — история.
-             Группировка отключается, когда выбран конкретный срез: там
-             заголовок дня уже ничего не добавляет. -->
+      <p class="lgd" v-if="shown.length"><span>{{ t("Что нашли на снимке") }}:</span>
+        <span><i class="k"></i>{{ t("критичные") }}</span><span><i class="v"></i>{{ t("важные") }}</span>
+        <span><i class="n"></i>{{ t("незначительные") }}</span></p>
+      <div v-if="shown.length">
+        <!-- Группы по дням: утром врач смотрит «кто сегодня» и «кто дальше».
+             В конкретном срезе заголовок дня ничего не добавляет. -->
         <template v-for="g in groups" :key="g.key">
-          <div class="pgh" v-if="g.rows.length && grouped">
-            {{ t(g.label) }} <b>{{ g.rows.length }}</b></div>
-        <button class="prow" v-for="p in g.rows" :key="p.id" @click="open(p.id)">
-          <span class="av" :style="avStyle(p)"></span>
-          <span class="pnm">
-            <span class="pnm-top">
+          <div class="pgh" v-if="g.rows.length && grouped">{{ t(g.label) }}<b>{{ g.rows.length }}</b></div>
+          <div class="pgrid"><button class="prow" v-for="p in g.rows" :key="p.id" @click="open(p.id)" :title="(p.last && p.last.complaints) || null">
+            <span class="av" :style="avStyle(p)"></span>
+            <span class="pnm">
               <span class="pname">{{ p.display }}</span>
-              <span class="badge-ex" v-if="p.is_example">пример</span>
+              <span class="psub">{{ rowSub(p) }}</span>
             </span>
-            <span class="psub">{{ [p.card_no, p.age ? p.age + ' лет' : '']
-              .filter(Boolean).join(' · ') }}</span>
-            <!-- ЧТО У ЭТОГО ЧЕЛОВЕКА СНИМАЛИ — ярлыками, а не словами в
-                 колонке «когда». В колонке помещается только ПОСЛЕДНЕЕ
-                 исследование, а врачу на приёме важно другое: есть ли у
-                 пациента скан, есть ли КЛКТ, то есть с чем вообще можно
-                 работать. Цвет у каждой модальности свой и тот же, что в
-                 списке снимков внутри карточки (`.chip` в app.css):
-                 ярлык в списке и строка в карточке — одно и то же. -->
-            <span class="pkinds" v-if="p.kinds && p.kinds.length">
-              <span class="chip" :class="k" v-for="k in p.kinds"
-                    :key="k">{{ kindShort(k) }}</span>
+            <span class="pac" :class="{ today: p.appt && apptClass(p) !== 'later' }"
+                  :title="p.appt ? (p.appt.reason || t('Запись на приём')) : null"
+              >{{ p.appt ? apptWord(p) : "" }}</span>
+            <span class="prt" :class="{ ok: p.last && p.last.review && p.last.review.signed }">
+              <span class="lvs" v-if="p.last && p.last.levels && levelsOf(p).length">
+                <span class="lv" v-for="l in levelsOf(p)" :key="l.k" :title="t(l.name)"
+                  ><i :class="l.k"></i>{{ l.n }}</span></span>
+              <span class="st2">{{ rowStatus(p) }}</span>
             </span>
-          </span>
-          <span class="pwhen">
-            <b>{{ dayWord((p.last && p.last.at) || p.last_study_at) }}</b>
-            <!-- Тип снимка переехал в ярлыки под фамилией: здесь он
-                 повторял бы их и наезжал на жалобу. -->
-          </span>
-          <span class="pcmp" :title="(p.last && p.last.complaints) || ''"
-            >{{ (p.last && p.last.complaints) || "" }}</span>
-          <span class="pac">
-            <span v-if="p.appt" class="apt" :class="apptClass(p)"
-                  :title="p.appt.reason || 'Запись на приём'">
-              <b>{{ apptWord(p) }}</b></span>
-            <span v-else class="apt-none">—</span>
-          </span>
-          <span class="prt">
-            <span v-if="p.last && p.last.levels">
-              <!-- Числа со СЛОВОМ, как в макете: три голых числа подряд
-                   читаются как «0 2 4» и требуют вспоминать, что из них
-                   важнее. Слова короткие, иначе строка не помещается. -->
-              <span class="dot k"></span><span>{{ p.last.levels.alert }} крит.</span>
-              <span class="dot v"></span><span>{{ p.last.levels.warning }} важн.</span>
-              <span class="dot n"></span><span>{{ p.last.levels.info }} незнач.</span>
-            </span>
-            <span class="st2" :class="{ done: reviewDone(p) }">{{ rowStatus(p) }}</span>
-          </span>
-        </button>
+          </button></div>
         </template>
       </div>
       <div class="empty" v-else-if="!loading">
-        {{ query ? 'По запросу никого не найдено'
+        {{ t(query ? 'По запросу никого не найдено'
            : filter !== 'all' ? 'В этом срезе никого нет'
-           : 'Пациентов пока нет — заведите первого' }}
+           : 'Пациентов пока нет') }}
       </div>
       <div class="empty" v-else>{{ t("Загрузка…") }}</div>
     </template>
 
-    <!-- ---------------- карточка ---------------- -->
+    <!-- ---------------- карточка ----------------
+         Без вкладок, одной страницей: снимки идут первыми, ради них карточку
+         и открывают. Адрес `?tab=plan` прокручивает к разделу. -->
     <template v-else-if="view === 'card'">
-      <div class="crumb">
-        <button class="btn-ghost sm" @click="go('/patients')">← {{ t("Все пациенты") }}</button>
-      </div>
-
-      <div class="empty" v-if="!patient">{{ t("Загрузка…") }}</div>
+      <div class="empty" v-if="cardError">{{ t(cardError) }}</div>
+      <div class="empty" v-else-if="!patient">{{ t("Загрузка…") }}</div>
       <template v-else>
-        <!-- Шапка карточки по макету: кто это, что важно знать до приёма
-             и действие. Аллергия и принимаемые лекарства стоят в шапке, а
-             не в анкете ниже: это то, что смотрят ДО укола. -->
-        <div class="card ph-card">
+        <div class="ph-card">
+          <button class="icon-btn back" @click="go('/patients')"
+                  :title="t('Все пациенты')" :aria-label="t('Все пациенты')">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+              ><path d="M16 10H4M9 5l-5 5 5 5"/></svg></button>
           <span class="av av-lg" :style="avStyle(patient)"></span>
-          <div class="ph-who">
-            <h2>{{ patient.display }}<span class="badge-ex"
-              v-if="patient.is_example">пример</span></h2>
-            <div class="sub">
-              <span class="pcard-no" v-if="patient.card_no">{{ patient.card_no }}</span>
-              <template v-if="patient.age"> · {{ patient.age }} лет</template>
-              <template v-if="sexWord"> · {{ sexWord }}</template>
-              · {{ t("исследований") }}: {{ studies.length }}
-            </div>
-            <div class="chips2" v-if="profile">
-              <span class="c" :class="{ flag: isFlag(profile.allergy) }">
-                <small>{{ t("Аллергия") }}</small>{{ profile.allergy }}</span>
-              <span class="c"><small>{{ t("Кровь") }}</small>{{ profile.blood }}</span>
-              <span class="c" :class="{ flag: isFlag(profile.chronic) }">
-                <small>{{ t("Хронические") }}</small>{{ profile.chronic }}</span>
-              <span class="c"><small>{{ t("Принимает") }}</small>{{ profile.meds }}</span>
-            </div>
+          <div>
+            <h2>{{ patient.display }}</h2>
+            <div class="sub">{{ cardSub }}</div>
           </div>
-          <span style="flex:1"></span>
-          <button class="btn nowrap" @click="upOpen = !upOpen">+ {{ t("Новый снимок") }}</button>
+          <button class="btn" @click="upOpen = true">{{ t("Новый снимок") }}</button>
+          <!-- То, что смотрят ДО укола, стоит в шапке. «Нет» и прочерк —
+               отсутствие особенности, их не выводим. -->
+          <div class="chips2" v-if="flags.length">
+            <span v-for="f in flags" :key="f.k"><small>{{ t(f.k) }}</small>{{ t(f.v) }}</span>
+          </div>
         </div>
 
-        <div class="shade" v-if="upOpen" @click="upOpen = false"></div>
-        <aside class="drawer" v-if="upOpen" @click.stop>
-          <div class="dr-head">
-            <h2>{{ t("Новый снимок") }}</h2>
-            <button class="dr-x" @click="upOpen = false" aria-label="Закрыть">✕</button>
-          </div>
-          <!-- Кому грузим — прямо в окне. Снимок уходит В КАРТОЧКУ, и
-               перепутанный пациент стоит дороже всего остального на этом
-               экране: разбор уедет не тому человеку. -->
-          <div class="dr-sub" v-if="patient">{{ t("В карточку") }}:
-            <b style="color:var(--text)">{{ patient.display }}</b><template
-              v-if="patient.card_no"> · {{ patient.card_no }}</template></div>
-          <div class="form">
-            <div class="drop" :class="{ over: dragOver, has: files.length }"
-                 @click="$refs.file.click()"
-                 @dragover.prevent="dragOver = true"
-                 @dragleave.prevent="dragOver = false"
-                 @drop.prevent="onDrop">
-              <span class="ico">{{ files.length ? "✓" : "↑" }}</span>
-              <b v-if="!files.length">{{ t("Перетащите файлы сюда или нажмите") }}</b>
-              <b v-else>{{ t("Файлов выбрано") }}: {{ files.length }} · {{ filesSize }}</b>
-              <template v-if="!files.length">
-                ZIP с DICOM-серией · снимок JPG или PNG · STL, PLY, OBJ
-              </template>
-              <template v-else>{{ t("нажмите, чтобы выбрать другие") }}</template>
+        <h3 class="sect" id="s-studies">{{ t("Снимки") }}</h3>
+        <!-- Строка открывается, только если есть что открывать: у архивной
+             записи адреса нет, и ссылкой она не рисуется. -->
+        <component :is="st.view_url ? 'a' : 'div'" class="study"
+                   :class="{ flat: !st.view_url }"
+                   v-for="st in studies" :key="st.id" :href="st.view_url || null">
+          <span>
+            <b>{{ t(st.kind_label) }}</b>
+            <span class="sub">{{ fmtDate(st.taken_at || st.uploaded_at) }}</span>
+            <div class="err" v-if="st.status === 'error'">{{ st.error }}
+              <button class="btn-sm" @click.prevent.stop="retry(st)"
+                      :disabled="retrying === st.id">
+                {{ retrying === st.id ? t("Ставим в очередь…") : t("Повторить") }}</button>
             </div>
-            <div class="flist" v-if="files.length">
+          </span>
+          <span class="go" v-if="st.status === 'ready' && st.view_url">{{ t("Открыть разбор") }}</span>
+          <span class="go wait" v-else>{{ statusText(st) }}</span>
+        </component>
+        <div class="empty" v-if="!studies.length">{{ t("Исследований пока нет") }}</div>
+
+        <h3 class="sect" id="s-teeth">{{ t("История зубов") }}</h3>
+        <teeth-history :key="patient.id" :note="patient.note" :finds="scanFinds" :scan-at="scanAt" :t="t" :by="docName" :save="putPatient"></teeth-history>
+
+        <h3 class="sect" id="s-notes"><span>{{ t("Заметки врача") }}</span>
+          <button class="btn-ghost ai" v-if="aiOn" @click="aiPick" :disabled="!!aiBusy">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 3l1.900 5.100L18 10l-5.100 1.900L11 17l-1.900-5.100L4 10l5.100-1.900zM18.500 14l.9 2.600 2.600.9-2.600.9-.9 2.600-.9-2.600-2.600-.9 2.600-.9z"/></svg>
+            {{ t(aiBusy === "pick" ? "Читаю карточку…" : "Главное перед приёмом") }}</button></h3>
+        <!-- Строки взяты из карточки дословно, модель выбрала только какие. -->
+        <div class="ai-sum" v-if="aiRows.length">
+          <header><b>{{ t("Главное перед приёмом") }}</b>
+            <span class="draft-pill" :title="t('Строки взяты из карточки дословно, ИИ выбрал только, какие показать.')">{{ t("подобрал ИИ") }}</span>
+            <button class="icon-btn" @click="aiRows = []" :aria-label="t('Закрыть')">✕</button></header>
+          <ol><li v-for="(r, i) in aiRows" :key="i"><span>{{ t(r.text) }}</span><small>{{ t(r.src) }}</small></li></ol>
+        </div>
+        <div class="nts">
+          <div class="ncomp">
+            <textarea class="field note" ref="noteBox" v-model="nd" @input="ndPrev = null"
+                      :aria-label="t('Заметка врача')" :placeholder="t('Новая заметка')"></textarea>
+            <div class="ntabs">
+              <button v-for="(l, k) in PHRASES" :key="k" :aria-pressed="String(ntab === k)" @click="ntab = k">{{ nhead(k) }}</button>
+              <label>{{ t("Зуб") }}<input inputmode="numeric" maxlength="2" v-model="ntooth" ref="toothBox" placeholder="36"></label>
+            </div>
+            <div class="nphr"><button v-for="p in PHRASES[ntab]" :key="p[0]" @click="addPhrase(p)">{{ p[lang === "uz" ? 1 : 0].replace("{n}", ntooth || "…").replace(/\.$/, "") }}</button></div>
+            <div class="nbar">
+              <button class="btn-ghost" v-if="ndPrev !== null" @click="nd = ndPrev; ndPrev = null">{{ t("Вернуть") }}</button>
+              <button class="btn-ghost" v-else-if="aiOn && nd.trim()" @click="aiArrange" :disabled="!!aiBusy">{{ t(aiBusy === "arrange" ? "Раскладываю…" : "По рубрикам") }}</button>
+              <button class="btn-ghost" v-if="nedit" @click="nedit = null; nd = ''">{{ t("Отмена") }}</button>
+              <button class="btn" @click="saveNd" :disabled="!nd.trim() || nsaving">{{ t(nedit ? "Сохранить" : "Добавить") }}</button>
+            </div>
+            <div class="err" role="alert" v-if="nerr">{{ t(nerr) }}</div>
+          </div>
+          <div class="nfeed">
+            <article class="nt" v-for="x in noteRows" :key="x.id">
+              <header><time>{{ x.at || t("Без даты") }}</time>
+                <span class="nlang"><button v-for="l in ['ru', 'uz', 'en']" :key="l" :aria-pressed="String((tr[x.id] || {}).to === l)"
+                  :disabled="(tr[x.id] || {}).busy" @click="translate(x, l)">{{ l.toUpperCase() }}</button></span>
+                <button class="pdel" @click="editNote(x)" :title="t('Изменить')" :aria-label="t('Изменить')">✎</button>
+                <button class="pdel" :class="{ armed: narm === x.id }" @click="dropNote(x)" :title="t('Удалить')" :aria-label="t('Удалить')">{{ narm === x.id ? t("точно?") : "✕" }}</button></header>
+              <p v-for="(l, i) in noteLines(x)" :key="i"><b v-if="l.h">{{ l.h }}</b>{{ l.v }}</p>
+              <small v-if="tr[x.id] && !tr[x.id].busy && (tr[x.id].ai || tr[x.id].miss)">{{ tr[x.id].ai ? t("Перевёл ИИ, проверьте") : "" }}
+                {{ tr[x.id].miss ? t("Не переведено предложений") + ": " + tr[x.id].miss : "" }}</small>
+              <small v-else-if="tr[x.id] && tr[x.id].busy">{{ t("Перевожу…") }}</small>
+            </article>
+            <div class="empty" v-if="!noteRows.length">{{ t("Заметок пока нет") }}</div>
+          </div>
+        </div>
+
+        <template v-if="planStages.length || !planLoaded">
+        <h3 class="sect" id="s-plan"><span>{{ t("План лечения") }}</span>
+          <span class="draft-pill" :title="t('Пороги врачом не подтверждены. Решение принимает врач.')"
+            >{{ t("Черновик") }}</span>
+          <button class="btn-ghost" v-if="planStages.length && !composed"
+                  @click="composePlan" :disabled="composing">
+            {{ composing ? t("Собираем…") : t("Собрать текстом") }}</button>
+        </h3>
+        <div class="err" v-if="composeError">{{ t(composeError) }}</div>
+        <div class="empty" v-if="!planLoaded">{{ t("Считаем план…") }}</div>
+        <!-- Текст модели: лечение она не назначает, позиции без основания в
+             данных отбрасываются. Оговорка — в подсказке метки. -->
+        <div class="ai-block" v-if="composed" style="margin-bottom:20px">
+          <span class="draft-pill" style="background:var(--bg)"
+                :title="t('Текст собран моделью по находкам. Лечение она не назначает, решение принимает врач.')"
+            >{{ t("собрано моделью") }}</span>
+          <p style="margin-top:12px">{{ composed.summary }}</p>
+          <template v-if="(composed.conflicts || []).length">
+            <h4>{{ t("Противоречия между исследованиями") }}</h4>
+            <p v-for="(c, i) in composed.conflicts" :key="i">{{ c.text }}</p>
+          </template>
+          <template v-if="(composed.missing || []).length">
+            <h4>{{ t("Чего не хватает для решения") }}</h4>
+            <p v-for="(m, i) in composed.missing" :key="i">{{ m }}</p>
+          </template>
+          <template v-if="(composed.dropped || []).length">
+            <h4>{{ t("Отброшено как не подтверждённое находками") }}</h4>
+            <p>{{ composed.dropped.join("; ") }}</p>
+          </template>
+        </div>
+        <div class="stage" v-for="st in planStages" :key="st.key">
+          <div class="stage-h">{{ t(st.label) }}</div>
+          <div class="proc" v-for="(x, i) in st.procedures" :key="i">
+            <button type="button" @click="toggle(x)" :disabled="!x.why"
+                    :aria-expanded="x.why ? String(isOpen(x)) : null">
+              <span>{{ t(x.name) }}</span>
+              <span class="tt">{{ (x.teeth || []).slice(0, 8).join(", ") || (x.count > 1 ? "×" + x.count : "") }}</span>
+            </button>
+            <div class="f-basis" v-if="isOpen(x)">
+              <div>{{ t(x.why) }}</div>
+              <div v-if="x.note">{{ t(x.note) }}</div>
+            </div>
+          </div>
+        </div>
+        </template>
+
+        <template v-for="b in [{ k: 'dx', h: 'Диагнозы', rows: dx }, { k: 'docs', h: 'Справки', rows: docs }]" :key="b.k">
+        <h3 class="sect"><span>{{ t(b.h) }}</span>
+          <a class="btn-ghost" :href="`/desk.html?s=${b.k}&new=${patient.id}`">{{ t("Добавить") }}</a></h3>
+        <div class="rec" v-for="(x, i) in b.rows" :key="i">
+          <span><b>{{ x.name }}</b><small v-if="x.teeth">{{ t("зубы") }}: {{ x.teeth }}</small>
+            <small v-if="b.k === 'dx' && x.text">{{ x.text }}</small></span>
+          <time>{{ x.date }}</time>
+        </div>
+        </template>
+
+        <h3 class="sect" id="s-photo">{{ t("Фотопротокол") }}</h3>
+        <div class="err" v-if="photoError">{{ photoError }}</div>
+        <!-- Пустая позиция видна намеренно: по ней понятно, чего в протоколе
+             не хватает. -->
+        <div class="pgrid">
+          <div class="pslot" v-for="sl in photoGrid" :key="sl.key"
+               :class="{ filled: sl.items.length }"
+               @dragover.prevent @drop.prevent="dropPhotos(sl.key, $event)">
+            <div class="pslot-h">{{ t(sl.label) }}</div>
+            <div class="pshot" v-for="ph in sl.items" :key="ph.id">
+              <img :src="ph.url" :alt="sl.label" loading="lazy" @click="openLightbox(ph)">
+              <div class="pshot-b">
+                <span>{{ fmtDate(ph.taken_at || ph.uploaded_at) }}</span>
+                <button class="pdel" :class="{ armed: isArmed(ph) }"
+                        @click.stop="removePhoto(ph)" :title="t('Удалить снимок')"
+                        :aria-label="t('Удалить снимок')">{{ isArmed(ph) ? t("точно?") : "✕" }}</button>
+              </div>
+            </div>
+            <div class="padd">
+              <!-- Камера — отдельной кнопкой и только на телефоне: часть
+                   Android по обычному выбору фото её не предлагает. -->
+              <label class="pdrop pcam" v-if="photoBusy !== sl.key" :title="t('Снять на камеру')">
+                <input type="file" accept="image/*" capture="environment" hidden
+                       :aria-label="t('Снять на камеру')" @change="pickPhotos(sl.key, $event)">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"
+                  ><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7l1.6-2.5h6.8L17 7h2.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.8" r="3.6"/></svg>
+              </label>
+              <label class="pdrop" :title="t('Перетащите снимок или нажмите')">
+                <input type="file" accept="image/*" multiple hidden
+                       :aria-label="t(sl.label)" @change="pickPhotos(sl.key, $event)">
+                <small v-if="photoBusy === sl.key">{{ t("Загружаем…") }}</small>
+                <span v-else>+</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="sect"><span>{{ t("О пациенте") }}</span>
+          <button class="btn-ghost" @click="openEdit">{{ t("Изменить") }}</button></h3>
+        <div class="anketa">
+          <dl class="kv2" v-if="facts.length">
+            <div v-for="f in facts" :key="f.k"><dt>{{ t(f.k) }}</dt><dd>{{ t(f.v) }}</dd></div>
+          </dl>
+        </div>
+
+        <!-- ---- окно «Новый снимок» ---- -->
+        <template v-if="upOpen">
+        <div class="shade" @click="closeUpload"></div>
+        <div class="drawer" role="dialog" aria-modal="true">
+          <div class="dr-head">
+            <!-- Кому грузим — прямо в заголовке: перепутанный пациент стоит
+                 дороже всего остального на этом экране. -->
+            <h2>{{ t("Новый снимок") }}<small>{{ patient.display }}</small></h2>
+            <button class="icon-btn" @click="closeUpload" :aria-label="t('Закрыть')">✕</button>
+          </div>
+          <div class="dr-body">
+            <button type="button" class="drop" :class="{ over: dragOver, has: files.length }"
+                    :disabled="uploading"
+                    @click="$refs.file.click()"
+                    @dragover.prevent="dragOver = true"
+                    @dragleave.prevent="dragOver = false"
+                    @drop.prevent="onDrop">
+              <b>{{ reading ? t("Читаем папку…") : files.length ? filesSize
+                    : t("Выберите или перетащите файлы") }}</b>
+              <span v-if="!files.length && !reading">ZIP, DICOM, JPG, PNG, STL, PLY, OBJ</span>
+            </button>
+            <button type="button" class="more-btn wide" v-if="canFolder && !uploading"
+                    style="padding:0" @click="$refs.folderInput.click()">{{ t("Выбрать папку") }}</button>
+            <!-- Файлы поимённо: на приёме путают папки соседних пациентов.
+                 У папки вместо сотен срезов — её имя и число файлов. -->
+            <div class="flist" v-if="folder">
+              <div><i>{{ folder }}</i><span>{{ t("файлов") }}: {{ files.length }}</span></div>
+            </div>
+            <div class="flist" v-else-if="files.length">
               <div v-for="f in files.slice(0, 6)" :key="f.name">
                 <i>{{ f.name }}</i><span>{{ mb(f.size) }}</span></div>
-              <div v-if="files.length > 6"><i>…и ещё {{ files.length - 6 }}</i></div>
+              <div v-if="files.length > 6"><i>+{{ files.length - 6 }}</i></div>
             </div>
             <input ref="file" type="file" multiple hidden @change="onPick">
-            <label class="wide">{{ t("Тип исследования") }}
-              <select class="field" v-model="upKind">
-                <option value="">определить по файлам</option>
-                <option value="cbct">КЛКТ</option>
-                <option value="opg">Панорамный снимок (ОПТГ)</option>
-                <option value="periapical">Прицельный снимок</option>
-                <option value="ios">Интраоральный скан</option>
+            <input ref="folderInput" type="file" webkitdirectory hidden @change="onPick">
+            <label class="wide"><span>{{ t("Тип исследования") }}</span>
+              <select class="field" v-model="upKind" :disabled="uploading">
+                <option value="">{{ t("определить по файлам") }}</option>
+                <option v-for="k in KINDS" :key="k.v" :value="k.v">{{ t(k.label) }}</option>
               </select>
             </label>
             <div class="upbar" v-if="uploading"><i :style="{ width: upDone + '%' }"></i></div>
-            <div class="wide" style="display:flex;align-items:center;gap:8px">
-              <span class="dim" style="font-size:11.5px;flex:1">{{ uploading
-                ? t("Файл уходит частями — окно можно не закрывать")
-                : t("Разбор начнётся сам, как только файл загрузится") }}</span>
-              <button class="btn-ghost" @click="upOpen = false">{{ t("Отмена") }}</button>
-              <button class="btn" @click="upload" :disabled="uploading || !files.length">
-                {{ uploading ? t('Загрузка…') + ` ${upDone}%` : t('Загрузить') }}</button>
-            </div>
-            <div class="wide err" v-if="upError">{{ upError }}</div>
           </div>
-        </aside>
-
-        <!-- КАРТОЧКА БЕЗ ВКЛАДОК.
-
-             Было пять вкладок: обзор, находки, план, фотопротокол,
-             исследования. Вкладка прячет содержимое за кликом, и снимок —
-             главное, ради чего карточку открывают, — лежал в последней из
-             них: врач на приёме каждый раз искал, куда нажать, чтобы
-             открыть разбор.
-
-             Теперь всё одной страницей, как в макете, и снимки стоят сразу
-             под анкетой. Разделы отбиваются заголовком, а не кнопкой.
-             Ссылка на раздел осталась: прежний адрес `?tab=plan` теперь
-             прокручивает к нужному заголовку, а не открывает вкладку. -->
-
-
-          <!-- Анкета человека. Есть только у карточек-примеров: в базе этих
-               полей нет и не заводится (см. patients.DEMO_PROFILES). У
-               настоящего пациента блок просто не показывается — пустые
-               графы «не указано» хуже их отсутствия. -->
-          <div class="anketa" v-if="profile">
-            <div class="card pcard">
-              <h3>{{ t("Контакты") }}</h3>
-              <dl class="kv2">
-                <dt>{{ t("Телефон") }}</dt><dd>{{ profile.phone }}</dd>
-                <dt>{{ t("Адрес") }}</dt><dd>{{ profile.addr }}</dd>
-                <dt>{{ t("Род занятий") }}</dt><dd>{{ profile.job }}</dd>
-                <dt>{{ t("Экстренный контакт") }}</dt><dd>{{ profile.emerg }}</dd>
-              </dl>
-            </div>
-            <div class="card pcard">
-              <h3>{{ t("Здоровье") }}</h3>
-              <dl class="kv2">
-                <dt>{{ t("Дата рождения") }}</dt>
-                <dd>{{ patient.birth_date || patient.birth_year || "—" }}</dd>
-                <dt>{{ t("Группа крови") }}</dt><dd>{{ profile.blood }}</dd>
-                <dt>{{ t("Аллергия") }}</dt>
-                <dd :class="{ warn: isFlag(profile.allergy) }">{{ profile.allergy }}</dd>
-                <dt>{{ t("Хронические") }}</dt>
-                <dd :class="{ warn: isFlag(profile.chronic) }">{{ profile.chronic }}</dd>
-                <dt>{{ t("Лекарства") }}</dt><dd>{{ profile.meds }}</dd>
-                <dt>{{ t("Привычки") }}</dt><dd>{{ profile.habit }}</dd>
-              </dl>
-            </div>
-            <div class="card pcard">
-              <h3>{{ t("В клинике") }}</h3>
-              <dl class="kv2">
-                <dt>{{ t("Карта открыта") }}</dt><dd>{{ profile.since }}</dd>
-                <dt>{{ t("Как пришёл") }}</dt><dd>{{ profile.ref }}</dd>
-                <dt>{{ t("Исследований") }}</dt><dd>{{ studies.length }}</dd>
-                <dt>{{ t("Проф. чистка") }}</dt><dd>{{ profile.cleaning }}</dd>
-              </dl>
-            </div>
+          <div class="dr-foot">
+            <span class="err" v-if="upError" role="alert" style="flex:1">{{ t(upError) }}</span>
+            <button class="btn" @click="upload" :disabled="uploading || reading || !files.length">
+              {{ uploading ? upDone + '%' : t('Загрузить') }}</button>
           </div>
-
-          <!-- Заметка врача — ЕДИНСТВЕННОЕ поле анкеты, которое в базе
-               есть по-настоящему, и оно действительно сохраняется. -->
-          <div class="card pcard pnote">
-            <h3>{{ t("Заметка врача") }}</h3>
-            <textarea class="field note" v-model="noteDraft" @input="saveNote"
-                      :placeholder="t('Что важно помнить об этом пациенте')"></textarea>
-            <div class="note-st">{{ noteState }}</div>
-          </div>
-
-        <div class="sect" id="s-studies">{{ t("Снимки и исследования") }}
-          <span class="n">{{ studies.length }}</span></div>
-
-          <div class="card">
-            <!-- Строка открывается, только если есть что открывать.
-                 У архивной записи адреса нет (сервер отдаёт пустой), и она
-                 рисуется не ссылкой: по ссылке, ведущей в пустой экран,
-                 врач жмёт ровно один раз, а перестаёт доверять списку
-                 насовсем. -->
-            <component :is="st.view_url ? 'a' : 'div'" class="study"
-                       :class="{ flat: !st.view_url }"
-                       v-for="st in studies" :key="st.id"
-                       :href="st.view_url || null">
-              <span class="chip" :class="st.kind">{{ kindShort(st.kind) }}</span>
-              <span>
-                <div>{{ st.kind_label }}</div>
-                <div class="sub">{{ fmtDate(st.taken_at || st.uploaded_at, true) }}<template
-                  v-if="st.scanner"> · {{ st.scanner }}</template></div>
-                <div class="err" v-if="st.status === 'error'">{{ st.error }}
-                  <button class="btn-sm" @click.prevent.stop="retry(st)"
-                          :disabled="retrying === st.id">
-                    {{ retrying === st.id ? t("Ставим в очередь…") : t("Повторить") }}
-                  </button>
-                </div>
-              </span>
-              <span class="st" :class="'st-' + st.status">{{ statusText(st) }}</span>
-              <span class="go" v-if="st.status === 'ready' && st.view_url"
-                >{{ t("Открыть разбор") }}</span>
-              <span v-else></span>
-            </component>
-            <div class="empty" v-if="!studies.length">
-              {{ t("Исследований пока нет") }}</div>
-          </div>
-
-        <div class="sect" id="s-photo">{{ t("Фотопротокол") }}
-          <span class="n" v-if="photos.length">{{ photos.length }}</span></div>
-
-          <div class="card">
-            <div class="card-t"><span class="dim"
-              style="font-weight:400">{{ photoCount }}</span></div>
-            <div class="err" v-if="photoError">{{ photoError }}</div>
-            <div class="pgrid">
-              <div class="pslot" v-for="sl in photoGrid" :key="sl.key"
-                   :class="{ filled: sl.items.length, busy: photoBusy === sl.key }"
-                   @dragover.prevent @drop.prevent="dropPhotos(sl.key, $event)">
-                <div class="pslot-h">{{ t(sl.label) }}</div>
-                <template v-if="sl.items.length">
-                  <div class="pshot" v-for="ph in sl.items" :key="ph.id">
-                    <img :src="ph.url" :alt="sl.label" loading="lazy"
-                         @click="openLightbox(ph)">
-                    <div class="pshot-b">
-                      <span class="dim">{{ fmtDate(ph.taken_at || ph.uploaded_at) }}</span>
-                      <button class="pdel" :class="{ armed: isArmed(ph) }"
-                              @click.stop="removePhoto(ph)"
-                              :title="t('Удалить снимок')">
-                        {{ isArmed(ph) ? t("точно?") : "×" }}</button>
-                    </div>
-                  </div>
-                </template>
-                <label class="pdrop">
-                  <input type="file" accept="image/*" multiple hidden
-                         @change="pickPhotos(sl.key, $event)">
-                  <span v-if="photoBusy === sl.key">{{ t("Загружаем…") }}</span>
-                  <span v-else-if="sl.items.length">+ {{ t("ещё") }}</span>
-                  <span v-else>{{ t("Перетащите снимок или нажмите") }}</span>
-                </label>
-              </div>
-            </div>
-            <div class="draft" style="margin-top:14px">
-              Снимки уменьшаются до 2000 px по длинной стороне и хранятся
-              рядом с исследованиями пациента. Дата берётся из EXIF камеры —
-              по ней сравнивают «до» и «после», а не по дате загрузки.
-              Автоматический анализ фотографий не выполняется.
-            </div>
-          </div>
-
-        <div class="sect">{{ t("Состояние по всем исследованиям") }}</div>
-<div class="tiles">
-            <div class="tile" :class="(summary.counts || {}).attention ? 'warn' : 'ok'">
-              <div class="k">{{ t("Требует внимания") }}</div>
-              <div class="v">{{ (summary.counts || {}).attention ?? "—" }}</div>
-              <div class="s">{{ t("из") }} {{ (summary.counts || {}).total ?? 0 }}
-                {{ t("находок") }}</div>
-            </div>
-            <div class="tile">
-              <div class="k">{{ t("Зубов") }}</div>
-              <div class="v">{{ (summary.teeth_present || []).length || "—" }}</div>
-              <div class="s">{{ t("с отметками") }}:
-                {{ Object.keys(summary.teeth_marked || {}).length }}</div>
-            </div>
-            <div class="tile">
-              <div class="k">{{ t("Исследования") }}</div>
-              <div class="v">{{ studies.length }}</div>
-              <div class="s">{{ kindsLine }}</div>
-            </div>
-            <div class="tile">
-              <div class="k">{{ t("План лечения") }}</div>
-              <div class="v">{{ planCount || "—" }}</div>
-              <div class="s">{{ t("позиций в черновике") }}</div>
-            </div>
-          </div>
-
-        <!-- РАЗДЕЛОВ «ТРЕБУЕТ ВНИМАНИЯ», «ЧТО МОЖНО ПОСЧИТАТЬ» И
-             «НАХОДКИ» В КАРТОЧКЕ БОЛЬШЕ НЕТ.
-
-             Они повторяли разбор: тот же список находок, те же основания
-             и та же лента — только без снимка рядом, без отметок врача и
-             без возможности что-либо с находкой сделать. Врач прочитывал
-             их дважды, а решение принимал всё равно в разборе. Сводка
-             осталась плитками выше (сколько находок и сколько из них
-             требуют внимания), сами находки живут там, где их разбирают.
-
-             Данные для них по-прежнему считаются (`summary.attention`,
-             `coverage`, `findingGroups`) — вернуть раздел значит вернуть
-             разметку, а не писать его заново. -->
-
-        <div class="sect" id="s-plan">{{ t("План лечения") }}
-          <span class="n" v-if="planCount">{{ planCount }}</span></div>
-
-          <div class="card">
-            <div class="card-t">{{ t("Черновик: пороги врачом не подтверждены") }}
-              <button class="btn-sm" @click="composePlan" :disabled="composing">
-                {{ composing ? t("Собираем…") : t("Собрать текстом") }}</button>
-            </div>
-            <div v-if="planStages.length">
-              <div class="stage" v-for="st in planStages" :key="st.key">
-                <div class="stage-h">{{ st.num }}. {{ st.label }}
-                  <span class="dim">{{ st.note }}</span></div>
-                <div class="proc" v-for="(x, i) in st.procedures" :key="i">
-                  {{ x.name }}<span v-if="x.count > 1"> ×{{ x.count }}</span>
-                  <span class="tooth-tag" v-for="tth in (x.teeth || []).slice(0, 8)"
-                        :key="tth">{{ tth }}</span>
-                  <button class="f-more" v-if="x.why" @click="toggle(x)">
-                    {{ isOpen(x) ? t("свернуть") : t("на чём основано") }}</button>
-                  <div class="f-basis" v-if="isOpen(x)">
-                    <div>{{ x.why }}</div>
-                    <div v-if="x.note">{{ x.note }}</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="empty" v-else-if="planLoaded">
-              {{ t("Плана нет: находок, ведущих к лечению, не найдено") }}</div>
-            <div class="empty" v-else>{{ t("Считаем план…") }}</div>
-            <div class="err" v-if="composeError">{{ composeError }}</div>
-
-            <template v-if="composed">
-              <div class="ai-block">
-                <div class="card-t">{{ t("Сводка") }} · {{ t("собрано моделью") }}</div>
-                <p class="ai-sum">{{ composed.summary }}</p>
-                <template v-if="composed.conflicts && composed.conflicts.length">
-                  <div class="card-t">{{ t("Противоречия между исследованиями") }}</div>
-                  <div class="f-row warning" v-for="(c, i) in composed.conflicts"
-                       :key="i">{{ c.text }}</div>
-                </template>
-                <template v-if="composed.missing && composed.missing.length">
-                  <div class="card-t">{{ t("Чего не хватает для решения") }}</div>
-                  <div class="why" v-for="(m, i) in composed.missing" :key="i">
-                    · {{ m }}</div>
-                </template>
-                <div class="why" v-if="composed.dropped && composed.dropped.length"
-                     style="margin-top:10px">
-                  {{ t("Отброшено как не подтверждённое находками") }}:
-                  {{ composed.dropped.join("; ") }}</div>
-                <div class="draft" style="margin-top:12px">
-                  Текст собран моделью по находкам и черновику плана. Модель не
-                  назначает лечение: позиции без основания в данных
-                  отбрасываются. Решение принимает врач.
-                </div>
-              </div>
-            </template>
-          </div>
-
+        </div>
+        </template>
       </template>
+    </template>
+
+    <!-- ---- окно анкеты: новый пациент и правка ----
+         Карточку заводят во время звонка, поэтому на виду то, что
+         спрашивают сразу, и то, что нужно знать до укола. Остальное — под
+         «Ещё». -->
+    <template v-if="newOpen">
+    <div class="shade" @click="closeForm"></div>
+    <form class="drawer" role="dialog" aria-modal="true" @submit.prevent="submitForm">
+      <div class="dr-head">
+        <h2>{{ t(editing ? "О пациенте" : "Новый пациент") }}</h2>
+        <button class="icon-btn" type="button" @click="closeForm"
+                :aria-label="t('Закрыть')">✕</button>
+      </div>
+      <div class="dr-body">
+        <label><span>{{ t("Фамилия") }}</span><input class="field" ref="firstField"
+               v-model="form.last_name" autocomplete="off"></label>
+        <label><span>{{ t("Имя") }}</span><input class="field"
+               v-model="form.first_name" autocomplete="off"></label>
+        <label><span>{{ t("Отчество") }}</span><input class="field"
+               v-model="form.middle_name" autocomplete="off"></label>
+        <label><span>{{ t("Дата рождения") }}</span><input class="field"
+               inputmode="numeric" maxlength="10" v-model="form.birth"
+               @input="dotDate" placeholder="12.03.1985"
+               :title="t('Можно только год')" autocomplete="off"></label>
+        <label><span>{{ t("Телефон") }}</span><input class="field" type="tel"
+               v-model="form.phone" placeholder="+998" autocomplete="off"></label>
+        <!-- Пол нужен портрету в списке, иначе он выбирается по хэшу. -->
+        <div><span class="lbl">{{ t("Пол") }}</span>
+          <div class="seg">
+            <button type="button" v-for="s in SEX" :key="s.v"
+                    :aria-pressed="String(form.sex === s.v)"
+                    @click="form.sex = form.sex === s.v ? '' : s.v">{{ t(s.label) }}</button>
+          </div>
+        </div>
+
+        <template v-if="!editing">
+          <h3 class="dr-sect">{{ t("Приём") }}</h3>
+          <label><span>{{ t("Запись на приём") }}</span><input class="field"
+                 type="datetime-local" v-model="form.appt_at"></label>
+          <label><span>{{ t("Повод") }}</span><input class="field"
+                 v-model="form.appt_reason"></label>
+        </template>
+
+        <h3 class="dr-sect">{{ t("Здоровье") }}</h3>
+        <label v-for="k in HEALTH" :key="k"><span>{{ t(k) }}</span><input class="field"
+               v-model="form.extra[k]" autocomplete="off"></label>
+
+        <button class="more-btn wide" type="button" v-if="!moreOpen"
+                @click="moreOpen = true">{{ t("Ещё") }}</button>
+        <template v-else>
+          <h3 class="dr-sect">{{ t("Контакты и карта") }}</h3>
+          <label v-for="k in CONTACTS" :key="k"><span>{{ t(k) }}</span><input class="field"
+                 v-model="form.extra[k]" autocomplete="off"></label>
+          <label><span>{{ t("Номер карты") }}</span><input class="field"
+                 v-model="form.card_no" autocomplete="off"></label>
+          <label class="wide"><span>{{ t("Откуда узнал о клинике") }}</span>
+            <select class="field" v-model="form.extra['Как пришёл']">
+              <option :value="undefined">{{ t("не спрашивали") }}</option>
+              <option v-for="s in SOURCES" :key="s" :value="s">{{ t(s) }}</option>
+            </select>
+          </label>
+          <label class="wide" v-if="!editing"><span>{{ t("Заметка") }}</span><textarea
+                 class="field note" v-model="form.note"></textarea></label>
+        </template>
+      </div>
+      <div class="dr-foot">
+        <span class="err" v-if="formError" role="alert" style="flex:1">{{ t(formError) }}</span>
+        <button class="btn" :disabled="saving">{{ t(saving ? "Сохраняем…"
+          : editing ? "Сохранить" : "Завести") }}</button>
+      </div>
+    </form>
     </template>
   </main>
 
-  <!-- Просмотр снимка целиком. Клик мимо и Esc закрывают: модальных окон
-       браузера здесь нет намеренно, они блокируют страницу. -->
+  <!-- Просмотр снимка целиком. Клик мимо и Esc закрывают. -->
   <div class="lightbox" v-if="lightbox" @click="closeLightbox">
     <img :src="lightbox.url" alt="">
-    <button class="lb-close" @click="closeLightbox">×</button>
+    <button class="lb-close" @click="closeLightbox" :aria-label="t('Закрыть')">✕</button>
   </div>
 </div>
 
@@ -987,13 +439,43 @@ const t = (s) => (lang.value, window.i18n ? window.i18n.t(s) : s);
 
 const KIND_SHORT = { cbct: "КЛКТ", ios: "Скан", opg: "ОПТГ", periapical: "Прицельный" };
 
-/* Пустая анкета одним объектом: форма чистится и при открытии, и после
-   сохранения, а два списка полей в двух местах уже разъезжались. */
-const EMPTY_PATIENT = {
-  last_name: "", first_name: "", middle_name: "", sex: "",
-  birth_year: null, phone: "", card_no: "", source: "",
-  appt_at: "", appt_reason: "", note: "",
-};
+/* Пустая анкета: форма чистится и при открытии, и после сохранения. */
+const emptyForm = () => ({
+  last_name: "", first_name: "", middle_name: "", sex: "", birth: "",
+  phone: "", card_no: "", appt_at: "", appt_reason: "", note: "", extra: {},
+});
+
+/* Анкета, диагнозы и справки лежат в заметке — см. patient-note.js. */
+const { HEALTH, CONTACTS } = actinaNote;
+
+/* «12.03.1985» или «1985». Пусто — не спрашивали; null — введено с ошибкой:
+   молча отбросить дату нельзя, врач решит, что она записана. */
+function readBirth(s) {
+  s = String(s || "").trim();
+  if (!s) return { year: null, date: "" };
+  const m = s.match(/^(?:(\d{1,2})[.\/-](\d{1,2})[.\/-])?(\d{4})$/);
+  if (!m) return null;
+  const y = +m[3], now = new Date();
+  if (y < 1900 || y > now.getFullYear()) return null;
+  if (!m[1]) return { year: y, date: "" };
+  const d = new Date(y, m[2] - 1, +m[1]);
+  if (d.getMonth() !== m[2] - 1 || d.getDate() !== +m[1] || d > now) return null;
+  return { year: y, date: [m[1].padStart(2, "0"), m[2].padStart(2, "0"), y].join(".") };
+}
+const SEX = [{ v: "Ж", label: "женский" }, { v: "М", label: "мужской" }];
+const SOURCES = ["самообращение", "рекомендация знакомых",
+                 "направление врача", "соцсети клиники"];
+const KINDS = [
+  { v: "cbct", label: "КЛКТ" }, { v: "opg", label: "Панорамный снимок (ОПТГ)" },
+  { v: "periapical", label: "Прицельный снимок" },
+  { v: "ios", label: "Интраоральный скан" },
+];
+/* «42 года», а не «42 лет». */
+function years(n) {
+  const d = n % 10, dd = n % 100;
+  return n + (d === 1 && dd !== 11 ? " год"
+            : d >= 2 && d <= 4 && (dd < 10 || dd >= 20) ? " года" : " лет");
+}
 const STATUS = {
   ready: "готово", processing: "считается", queued: "в очереди",
   uploaded: "загружено", error: "ошибка", archived: "архив клиники",
@@ -1004,13 +486,15 @@ createApp({
     const state = reactive({
       view: "list",
       patients: [], loading: true, query: "",
-      newOpen: false, saving: false, formError: "",
-      form: { ...EMPTY_PATIENT },
+      newOpen: false, moreOpen: false, saving: false, formError: "",
+      form: emptyForm(), editing: false, extra: {}, dx: [], docs: [], appt: null, scanFinds: [], scanAt: "",
+      cardError: "",
       patient: null, studies: [], registration: {}, summary: {},
-      profile: null, noteDraft: "", noteState: "",
+      profile: null, notes: [], free: "", nd: "", ndPrev: null, nedit: null, nsaving: false, nerr: "", narm: "",
+      ntab: "Жалобы", ntooth: "", tr: {}, aiOn: false, aiBusy: "", aiRows: [],
       plan: {}, planLoaded: false, composed: null, composing: false,
       composeError: "", openedKeys: [], filter: "all",
-      upOpen: false, uploading: false, upError: "", upKind: "", files: [],
+      upOpen: false, uploading: false, upError: "", upKind: "", files: [], folder: "", reading: false,
       upDone: 0,
       dragOver: false,
       photos: [], photoSlots: [], photoBusy: "", photoError: "",
@@ -1036,6 +520,7 @@ createApp({
     async function draw() {
       const r = route();
       state.view = r.view;
+      if (state.editing) closeForm();      // ушли с карточки — правка закрыта
       if (r.view === "card") await loadPatient(r.id);
       else await loadList();
     }
@@ -1048,7 +533,7 @@ createApp({
      * раздел при этом осталась: прежний адрес `?tab=plan` прокручивает к
      * заголовку плана. Врач присылает коллеге ссылку «смотри план», а не
      * объясняет, куда нажать; ломать уже разосланные ссылки нельзя. */
-    const SECTIONS = { findings: "s-findings", plan: "s-plan",
+    const SECTIONS = { findings: "s-findings", notes: "s-notes", plan: "s-plan",
                        photo: "s-photo", studies: "s-studies" };
     function jump(id) {
       const el = document.getElementById(id);
@@ -1076,14 +561,32 @@ createApp({
     }
 
     async function loadPatient(id) {
-      state.patient = null;
-      const d = await api(`/api/patients/${id}`);
+      state.patient = null; state.cardError = "";
+      let d;
+      try { d = await api(`/api/patients/${id}`); }
+      catch (e) { state.cardError = "Карточка не открылась"; return; }
       state.patient = d.patient;
       state.studies = d.studies;
       state.registration = d.registration || {};
       state.profile = d.profile || null;
-      state.noteDraft = (d.patient && d.patient.note) || "";
-      state.noteState = "";
+      takeNote(d.patient.note);
+      state.nd = sessionStorage.getItem("note:" + id) || ""; state.nedit = null; state.ndPrev = null;
+      state.tr = {}; state.aiRows = []; state.nerr = "";
+      state.appt = null;
+      api(`/api/patients/${id}/appointments`).then(a => {
+        if (!state.patient || state.patient.id !== id) return;
+        state.appt = (a.appointments || [])
+          .filter(x => new Date(x.at) >= new Date())
+          .sort((x, y) => new Date(x.at) - new Date(y.at))[0] || null;
+      }).catch(() => {});
+      /* Находки последнего КЛКТ — в историю зубов. Не пришли: история
+         покажет записи врача без них. */
+      state.scanFinds = []; state.scanAt = "";
+      const scan = d.studies.find(x => x.kind === "cbct" && x.status === "ready" && x.legacy_case);
+      if (scan) api(`/api/cbct/findings/${encodeURIComponent(scan.legacy_case)}`).then(f => {
+        if (!state.patient || state.patient.id !== id) return;
+        state.scanFinds = f.findings || []; state.scanAt = scan.taken_at || scan.uploaded_at;
+      }).catch(e => console.warn("находки для истории зубов:", e));
       state.summary = {};
       // Сводка приходит отдельным запросом: она собирается из всех
       // исследований и считается дольше, а список должен появиться сразу.
@@ -1105,6 +608,7 @@ createApp({
         Promise.allSettled([sumDone, planDone])
           .then(() => Vue.nextTick(() => setTimeout(() => jump(want), 60)));
       }
+      if (new URLSearchParams(location.search).get("upload")) state.upOpen = true;
       loadPhotos(id);
       watchPending();
     }
@@ -1133,31 +637,99 @@ createApp({
       }, 3000);
     }
 
-    async function createPatient() {
+    /* Окно закрыли и открыли снова — введённое остаётся: на звонке отвлекают,
+       и промах мимо окна не должен стирать анкету. Правка чужой карточки
+       этот черновик не трогает: он ждёт в стороне. */
+    const firstField = Vue.ref(null);
+    let draft = null;
+    function openNew() {
+      state.newOpen = true; state.formError = "";
+      // На телефоне фокус сразу поднимает клавиатуру и закрывает полформы.
+      if (matchMedia("(hover: hover)").matches)
+        Vue.nextTick(() => firstField.value && firstField.value.focus());
+    }
+    function openEdit() {
+      const p = state.patient;
+      draft = state.form;
+      state.form = { ...emptyForm(), last_name: p.last_name || "",
+        first_name: p.first_name || "", middle_name: p.middle_name || "",
+        sex: p.sex || "", phone: p.phone || "", card_no: p.card_no || "",
+        birth: state.extra["Дата рождения"] || String(p.birth_year || ""),
+        extra: { ...shownExtra(), ...state.extra } };
+      state.editing = true; state.moreOpen = true;
+      state.newOpen = true; state.formError = "";
+    }
+    /* У карточки-примера часть граф приходит из готовой анкеты: в форме
+       должно стоять то же, что врач видит на экране. */
+    function shownExtra() {
+      const pr = state.profile || {}, out = {};
+      for (const [k, v] of [["Аллергия", pr.allergy], ["Хронические", pr.chronic],
+        ["Принимает", pr.meds], ["Группа крови", pr.blood], ["Адрес", pr.addr],
+        ["Род занятий", pr.job], ["Экстренный контакт", pr.emerg]])
+        if (v && v !== "—") out[k] = v;
+      return out;
+    }
+    function closeForm() {
+      state.newOpen = false;
+      if (!state.editing) return;
+      state.editing = false; state.moreOpen = false;
+      state.form = draft || emptyForm(); draft = null;
+    }
+    /* Точки ставим сами: на цифровой клавиатуре телефона их нет. */
+    function dotDate() {
+      const d = state.form.birth.replace(/\D/g, "");
+      if (d.length === 8 && !/\D/.test(state.form.birth))
+        state.form.birth = d.slice(0, 2) + "." + d.slice(2, 4) + "." + d.slice(4);
+    }
+    /* Пока файл уходит, окно не закрываем: загрузку иначе не видно. */
+    function closeUpload() { if (!state.uploading) state.upOpen = false; }
+
+    function takeNote(note) {
+      const n = actinaNote.split(note);
+      state.extra = n.extra;
+      state.dx = n.dx.reverse();             // свежие сверху
+      state.docs = n.docs.reverse();
+      state.notes = n.notes; state.free = n.free;
+    }
+
+    async function submitForm() {
+      if (state.saving) return;
       state.formError = "";
-      if (!String(state.form.last_name).trim()) {
+      const f = state.form, birth = readBirth(f.birth);
+      if (!String(f.last_name).trim()) {
         state.formError = "Фамилия обязательна"; return;
       }
+      if (!birth) { state.formError = "Проверьте дату рождения"; return; }
       state.saving = true;
+      const extra = { ...f.extra, "Дата рождения": birth.date };
+      const body = {
+        last_name: f.last_name, first_name: f.first_name,
+        middle_name: f.middle_name, birth_year: birth.year,
+        sex: f.sex || null, phone: f.phone, card_no: f.card_no,
+      };
       try {
-        /* «Откуда узнал» колонки в базе не имеет и заводить её ради одного
-           поля не стоит — оно дописывается в заметку, где регистратура и
-           так пишет такие вещи своими словами. */
-        const src = String(state.form.source || "").trim();
-        const note = [String(state.form.note || "").trim(),
-                      src ? "обращение: " + src : ""].filter(Boolean).join("; ");
-        const body = { ...state.form, note,
-                       birth_year: +state.form.birth_year || null };
-        delete body.source;
-        const d = await api("/api/patients", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        state.newOpen = false;
-        state.form = { ...EMPTY_PATIENT };
-        open(d.id);
+        if (state.editing) {
+          await putPatient(n => { n.extra = extra; }, body);
+          closeForm();
+        } else {
+          const d = await api("/api/patients", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...body, note: actinaNote.pack({
+              extra, dx: [], docs: [], free: f.note }),
+              appt_at: f.appt_at, appt_reason: f.appt_reason }),
+          });
+          state.newOpen = false; state.moreOpen = false;
+          state.form = emptyForm();
+          open(d.id);
+        }
       } catch (e) { state.formError = e.message; }
       finally { state.saving = false; }
+    }
+
+    async function putPatient(fn, fields) {
+      const p = state.patient;
+      const d = await actinaNote.update(p.id, n => { fn && fn(n); }, fields);
+      if (d) { Object.assign(p, d); takeNote(d.note); }
     }
 
     /* Размер файла словами. Папка КЛКТ весит сотни мегабайт, и это
@@ -1168,11 +740,103 @@ createApp({
     const filesSize = computed(
       () => mb(state.files.reduce((a, f) => a + (f.size || 0), 0)));
 
-    function onPick(e) { state.files = [...e.target.files]; }
-    function onDrop(e) {
-      state.dragOver = false;
-      state.files = [...e.dataTransfer.files];
+    /* ВЫБОР ПАПКИ.
+     *
+     * Аппарат отдаёт КЛКТ папкой на сотни срезов, и просить врача
+     * архивировать её — лишний шаг. Сервер принимает и россыпь файлов, но
+     * складывает их в один каталог и берёт только `.dcm`, поэтому папку
+     * готовим здесь:
+     *   - служебное (DICOMDIR, просмотрщик, .DS_Store) не отправляем;
+     *   - срезы без расширения (IM000001) узнаём по метке DICM и дописываем
+     *     `.dcm`, иначе сервер их не увидит;
+     *   - из нескольких серий берём папку, где срезов больше всего: так же
+     *     сервер поступает с архивом. Вместе они перемешались бы;
+     *   - номер в начале имени не даёт одноимённым файлам затереть друг друга.
+     */
+    const MESH = /\.(stl|ply|obj|off)$/i;
+    const NOT_DICOM = /\.(stl|ply|obj|off|mtl|jpe?g|png|bmp|tiff?|gif|txt|xml|html?|pdf|zip|exe|dll|inf|ini|db|log|json)$/i;
+    const pathOf = f => f._path || f.webkitRelativePath || f.name;
+    const dirOf = f => pathOf(f).split("/").slice(0, -1).join("/");
+
+    async function isDicom(f) {
+      if (/^\.|^DICOMDIR$/i.test(f.name) || NOT_DICOM.test(f.name)) return false;
+      if (/\.dcm$/i.test(f.name)) return true;
+      return await f.slice(128, 132).text().catch(() => "") === "DICM";
     }
+
+    async function fromFolder(all) {
+      const mark = await Promise.all(all.map(isDicom));
+      const by = {};
+      all.forEach((f, i) => { if (mark[i]) (by[dirOf(f)] ||= []).push(f); });
+      const slices = Object.values(by).sort((a, b) => b.length - a.length)[0] || [];
+      const mesh = all.filter(f => MESH.test(f.name) && !f.name.startsWith("."));
+      if (slices.length >= 5 && !(state.upKind === "ios" && mesh.length))
+        return slices.map((f, i) => new File([f],
+          `${String(i).padStart(5, "0")}_${f.name.replace(/\.dcm$/i, "").slice(-60)}.dcm`));
+      return mesh;
+    }
+
+    async function take(files, folder) {
+      state.upError = ""; state.folder = ""; state.files = [];
+      if (!folder) { state.files = files; return; }
+      state.reading = true;
+      try {
+        state.files = await fromFolder(files);
+        if (state.files.length) state.folder = folder;
+        else state.upError = "В папке нет КЛКТ или скана";
+      } catch (e) {
+        console.warn("папка:", e);
+        state.upError = "Папка не прочиталась";
+      } finally { state.reading = false; }
+    }
+
+    function onPick(e) {
+      const files = [...e.target.files];
+      e.target.value = "";                     // повторный выбор той же папки
+      if (!files.length) return;
+      const rel = files[0].webkitRelativePath;
+      take(files, rel ? rel.split("/")[0] : "");
+    }
+
+    /* Обход брошенной папки. readEntries отдаёт не больше сотни записей за
+       раз, поэтому читаем, пока не вернёт пусто: иначе от серии на 500
+       срезов осталась бы пятая часть, и молча. */
+    async function walk(entry, out) {
+      if (entry.isFile) {
+        const f = await new Promise((ok, no) => entry.file(ok, no));
+        f._path = entry.fullPath.slice(1);
+        out.push(f);
+        return;
+      }
+      const rd = entry.createReader();
+      for (;;) {
+        const part = await new Promise((ok, no) => rd.readEntries(ok, no));
+        if (!part.length) return;
+        for (const x of part) await walk(x, out);
+      }
+    }
+
+    async function onDrop(e) {
+      state.dragOver = false;
+      if (state.uploading || state.reading) return;
+      // Список живёт только до первого await — забираем сразу.
+      const files = [...e.dataTransfer.files];
+      const dirs = [...e.dataTransfer.items]
+        .map(i => i.webkitGetAsEntry && i.webkitGetAsEntry())
+        .filter(x => x && x.isDirectory);
+      if (!dirs.length) return take(files, "");
+      state.reading = true; state.files = []; state.upError = "";
+      const out = [];
+      try { for (const d of dirs) await walk(d, out); }
+      catch (err) {
+        console.warn("папка:", err);
+        state.reading = false; state.upError = "Папка не прочиталась";
+        return;
+      }
+      await take(out, dirs[0].name);
+    }
+    const canFolder = "webkitdirectory" in document.createElement("input")
+                      && matchMedia("(hover: hover)").matches;
 
     /* Файл режется на части по 20 МБ.
 
@@ -1192,9 +856,16 @@ createApp({
         const total = state.files.reduce(
           (n, f) => n + Math.max(1, Math.ceil(f.size / CHUNK)), 0);
         let sent = 0;
+        const queue = [];
         for (const f of state.files) {
           const parts = Math.max(1, Math.ceil(f.size / CHUNK));
-          for (let i = 0; i < parts; i++) {
+          for (let i = 0; i < parts; i++) queue.push([f, i, parts]);
+        }
+        /* Четыре запроса разом: папка — это сотни мелких файлов, и по
+           одному они уходили бы минутами на одном ожидании ответа. */
+        await Promise.all(Array.from({ length: 4 }, async () => {
+          while (queue.length) {
+            const [f, i, parts] = queue.shift();
             const blob = f.slice(i * CHUNK, (i + 1) * CHUNK);
             const q = new URLSearchParams({
               upload_id: uid, name: f.name, index: i, total: parts });
@@ -1202,6 +873,7 @@ createApp({
               `/api/patients/${state.patient.id}/studies/chunk?${q}`,
               { method: "POST", body: blob });
             if (!r.ok) {
+              queue.length = 0;               // остальным потокам — стоп
               const d = await r.json().catch(() => ({}));
               throw new Error(r.status === 413
                 ? "Часть файла не прошла (413). Уменьшите размер части или "
@@ -1211,12 +883,12 @@ createApp({
             sent++;
             state.upDone = Math.round(100 * sent / total);
           }
-        }
+        }));
         const q = new URLSearchParams({ upload_id: uid });
         if (state.upKind) q.set("kind", state.upKind);
         await api(`/api/patients/${state.patient.id}/studies/finish?${q}`,
                   { method: "POST" });
-        state.files = [];
+        state.files = []; state.folder = "";
         state.upOpen = false;
         await loadPatient(state.patient.id);
       } catch (e) { state.upError = e.message; }
@@ -1275,7 +947,10 @@ createApp({
       try {
         state.composed = await api(`/api/patients/${state.patient.id}/plan/compose`,
                                    { method: "POST" });
-      } catch (e) { state.composeError = e.message; }
+      } catch (e) {
+        console.warn("план текстом:", e.message);   // причина — разработчику
+        state.composeError = "Не получилось. Попробуйте позже";
+      }
       finally { state.composing = false; }
     }
 
@@ -1337,7 +1012,7 @@ createApp({
        карточки — на них держится всё сходство (см. avatar.js). */
     function avStyle(p) {
       return actinaAvatar.style(String(p.id || p.display || ""),
-        { sex: p.sex, age: p.age, birth_year: p.birth_year });
+         p);
     }
 
     /* Что со строкой пациента. Порядок вопросов такой же, как у врача:
@@ -1420,6 +1095,9 @@ createApp({
       }
       return out;
     });
+
+    const liveFilters = computed(() => FILTERS.filter(f =>
+      f.key === "all" || f.key === state.filter || counts.value[f.key]));
 
     const shown = computed(() =>
       state.patients.filter(p => inFilter(p, state.filter)));
@@ -1506,6 +1184,52 @@ createApp({
       return t("не разобрано");
     }
 
+    /* Вторая строка под фамилией: возраст и карта. Телефон, жалоба и список
+       снимков есть в карточке, в списке они только мешали найти человека. */
+    const joinDots = a => a.filter(Boolean).join(" · ");
+    function rowSub(p) {
+      return joinDots([p.age && years(p.age), p.card_no]);
+    }
+    /* Уровни с нулём не выводим: «0» рядом с красной точкой читается как
+       тревога. */
+    function levelsOf(p) {
+      const l = p.last.levels;
+      return [{ k: "k", n: l.alert, name: "Критичная" },
+              { k: "v", n: l.warning, name: "Важная" },
+              { k: "n", n: l.info, name: "Незначительная" }].filter(x => x.n);
+    }
+    const cardSub = computed(() => {
+      const p = state.patient || {}, pr = state.profile || {};
+      const phone = p.phone || (pr.phone !== "—" && pr.phone);
+      return joinDots([p.card_no, p.age && years(p.age), sexWord.value, phone]);
+    });
+    /* Своё, введённое врачом, важнее анкеты карточки-примера. */
+    const health = computed(() => {
+      const pr = state.profile || {}, x = state.extra;
+      return [["Аллергия", x["Аллергия"] || pr.allergy],
+              ["Хронические", x["Хронические"] || pr.chronic],
+              ["Принимает", x["Принимает"] || pr.meds]];
+    });
+    const flags = computed(() => {
+      return health.value.filter(x => isFlag(x[1])).map(([k, v]) => ({ k, v }));
+    });
+    /* Анкета есть только у карточек-примеров (patients.DEMO_PROFILES).
+       Пустые графы не выводим: прочерк в ряд — это шум, а не сведения. */
+    const facts = computed(() => {
+      const p = state.patient || {}, pr = state.profile || {}, x = state.extra;
+      const a = state.appt;
+      return [["Запись на приём", a && joinDots([fmtDate(a.at, true), a.reason])],
+              ["Дата рождения", x["Дата рождения"] || fmtDate(p.birth_date) || p.birth_year],
+              // «Нет» — тоже ответ: видно, что спрашивали. Остальное в шапке.
+              ...health.value.filter(h => !isFlag(h[1])),
+              ["Группа крови", x["Группа крови"] || pr.blood], ["Привычки", pr.habit],
+              ["Адрес", x["Адрес"] || pr.addr], ["Род занятий", x["Род занятий"] || pr.job],
+              ["Экстренный контакт", x["Экстренный контакт"] || pr.emerg],
+              ["Карта открыта", pr.since || fmtDate(p.created_at)],
+              ["Как пришёл", x["Как пришёл"] || pr.ref], ["Проф. чистка", pr.cleaning]]
+        .filter(x => x[1] && x[1] !== "—").map(([k, v]) => ({ k, v: String(v) }));
+    });
+
     /* Пол словом: «М» в карточке читается как инициал, а не как пол. */
     const sexWord = computed(() => {
       const v = (state.patient || {}).sex;
@@ -1517,34 +1241,96 @@ createApp({
     const NO_FLAG = new Set(["", "-", "—", "нет", "Нет", "не указано", "отрицает"]);
     function isFlag(v) { return !NO_FLAG.has(String(v || "").trim()); }
 
-    /* Заметка врача — единственное поле анкеты, которое есть в базе.
-       Сохраняем с задержкой: иначе запрос уходит на каждую букву. */
-    let noteTimer = null;
-    function saveNote() {
-      state.noteState = "";
-      clearTimeout(noteTimer);
-      noteTimer = setTimeout(async () => {
-        const p = state.patient;
-        if (!p) return;
-        state.noteState = t("сохраняем…");
-        try {
-          // PUT требует карточку целиком: шлём то, что уже есть, меняя
-          // только заметку.
-          await api(`/api/patients/${p.id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              last_name: p.last_name, first_name: p.first_name,
-              middle_name: p.middle_name, birth_year: p.birth_year,
-              sex: p.sex, card_no: p.card_no, note: state.noteDraft,
-            }),
-          });
-          p.note = state.noteDraft;
-          state.noteState = t("сохранено");
-        } catch (e) {
-          state.noteState = t("не сохранилось");
-        }
-      }, 700);
+    /* ---- заметки врача ----
+       Недописанное лежит в sessionStorage: врача отвлекают, и случайный
+       уход со страницы не должен стирать текст. */
+    const noteBox = Vue.ref(null), toothBox = Vue.ref(null);
+    actinaNoteAI.ready().then(v => { state.aiOn = v; });
+    Vue.watch(() => state.nd, v => {
+      const p = state.patient;
+      if (!p || state.nedit) return;
+      v.trim() ? sessionStorage.setItem("note:" + p.id, v) : sessionStorage.removeItem("note:" + p.id);
+    });
+    // Свежие сверху; текст без даты остался от прежнего поля заметки.
+    const noteRows = computed(() => [...state.notes.map((x, i) => ({ ...x, id: "n" + i })).reverse(),
+      ...(state.free.trim() ? [{ at: "", text: state.free.trim(), id: "free" }] : [])]);
+    const HEAD = new RegExp("^(" + actinaNoteAI.HEADS.flat().join("|") + "): (.*)$");
+    function noteLines(x) {
+      const r = state.tr[x.id];
+      return (r && !r.busy ? r.text : x.text).split("\n").map(l => { const m = HEAD.exec(l); return m ? { h: m[1], v: m[2] } : { v: l }; });
+    }
+    function addPhrase(p) {
+      const s = p[lang.value === "uz" ? 1 : 0];
+      if (s.includes("{n}") && !/^[1-4][1-8]$/.test(state.ntooth)) { toothBox.value.focus(); return; }
+      state.nd = (state.nd.trimEnd() + " " + s.replace("{n}", state.ntooth)).trimStart();
+      state.ndPrev = null;
+    }
+    const sameNote = x => y => y.at === x.at && y.text === x.text;
+    async function saveNd() {
+      const text = state.nd.trim(), old = state.nedit;
+      if (!text || state.nsaving) return;
+      state.nsaving = true; state.nerr = "";
+      const d = new Date(), z = n => String(n).padStart(2, "0");
+      const at = `${z(d.getDate())}.${z(d.getMonth() + 1)}.${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`;
+      try {
+        await putPatient(n => {
+          const i = old && old.at ? n.notes.findIndex(sameNote(old)) : -1;
+          if (i >= 0) n.notes[i] = { at: old.at, text };
+          else { if (old) n.free = ""; n.notes.push({ at, text }); }
+        });
+        sessionStorage.removeItem("note:" + state.patient.id);
+        state.nedit = null; state.nd = ""; state.ndPrev = null; state.tr = {};
+      } catch (e) { console.warn(e); state.nerr = "Не сохранилось"; }
+      finally { state.nsaving = false; }
+    }
+    function editNote(x) {
+      state.nedit = x; state.nd = x.text; state.ndPrev = null;
+      noteBox.value.focus();
+    }
+    let narmTimer = null;
+    async function dropNote(x) {
+      clearTimeout(narmTimer);
+      if (state.narm !== x.id) {
+        state.narm = x.id; narmTimer = setTimeout(() => { state.narm = ""; }, 3000);
+        return;
+      }
+      state.narm = "";
+      try {
+        await putPatient(n => {
+          if (!x.at) { n.free = ""; return; }
+          const i = n.notes.findIndex(sameNote(x));
+          if (i >= 0) n.notes.splice(i, 1);
+        });
+        state.tr = {};
+      } catch (e) { console.warn(e); state.nerr = "Не удалилось"; }
+    }
+    /* Повторное нажатие на тот же язык возвращает исходный текст. */
+    async function translate(x, to) {
+      if ((state.tr[x.id] || {}).to === to) { delete state.tr[x.id]; return; }
+      state.tr[x.id] = { to, busy: true };
+      const r = await actinaNoteAI.translate(x.text, to).catch(e => (console.warn(e), null));
+      if (!state.tr[x.id]) return;
+      if (r) state.tr[x.id] = { ...r, to }; else { delete state.tr[x.id]; state.nerr = "Не перевелось"; }
+    }
+    async function aiPick() {
+      const id = state.patient.id, rows = [];
+      const say = (src, text) => { if (text && !rows.some(r => r.text === text)) rows.push({ src, text }); };
+      for (const s of state.studies) say("Жалоба", s.complaints);
+      for (const f of flags.value) say("Анкета", `${f.k}: ${f.v}`);
+      for (const d of state.dx) say("Диагноз", d.name + (d.teeth ? ", " + d.teeth : "") + (d.text ? ", " + d.text : ""));
+      for (const n of noteRows.value.slice(0, 5)) for (const s of n.text.split("\n").flatMap(actinaNoteAI.sentences)) say("Заметка", s);
+      for (const f of (state.summary.findings || []).filter(f => f.severity !== "info")) say("КЛКТ", f.text.split(/(?<=[^\d])\. |; /)[0]);
+      state.aiBusy = "pick"; state.nerr = "";
+      try { const r = await actinaNoteAI.pick(rows); if (state.patient && state.patient.id === id) state.aiRows = r; }
+      catch (e) { console.warn(e); state.nerr = "ИИ не ответил"; }
+      finally { state.aiBusy = ""; }
+    }
+    async function aiArrange() {
+      const was = state.nd;
+      state.aiBusy = "arrange"; state.nerr = "";
+      try { const v = await actinaNoteAI.arrange(was); if (state.nd === was) { state.nd = v; Vue.nextTick(() => { state.ndPrev = was; }); } }
+      catch (e) { console.warn(e); state.nerr = "ИИ не ответил"; }
+      finally { state.aiBusy = ""; }
     }
 
     function statusText(s) {
@@ -1675,27 +1461,32 @@ createApp({
     function openLightbox(ph) { state.lightbox = ph; }
     function closeLightbox() { state.lightbox = null; }
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && state.lightbox) closeLightbox();
+      if (e.key !== "Escape") return;
+      if (state.lightbox) closeLightbox();
+      else if (state.newOpen) closeForm();
+      else if (state.upOpen) closeUpload();
     });
 
-    const subtitle = computed(() =>
-      state.view === "card" ? t("Карточка пациента") : t("Пациенты и исследования"));
-
     return {
-      ...toRefs(state), coverage, subtitle,
+      ...toRefs(state), putPatient, docName: actinaDoctor.name ? actinaDoctor.name() : "", coverage, home: actinaAuth.home() || "/desk.html",
+      SEX, SOURCES, KINDS, firstField, openNew, closeUpload, liveFilters,
+      rowSub, levelsOf, cardSub, flags, facts,
+      toggleTheme: () => actinaTheme.toggle(),
       FILTERS, counts, shown, groups, grouped, setFilter, dayWord,
       apptWord, apptClass,
       planStages, composePlan, t, lang,
       planCount, kindsLine, findingGroups, isOpen, toggle,
-      go, open, jump, createPatient, searchDebounced, upload, onPick, onDrop,
+      go, open, jump, submitForm, openEdit, closeForm, dotDate, HEALTH, CONTACTS, searchDebounced, upload, onPick, onDrop, canFolder,
       fmtDate, statusText, rowStatus, reviewDone, initials, avStyle, mb, filesSize,
-      sexWord, isFlag, saveNote,
+      sexWord, isFlag,
+      nhead: k => actinaNoteAI.HEADS.find(h => h[0] === k)[lang.value === "uz" ? 1 : 0],
+      PHRASES: actinaNoteAI.PHRASES, noteBox, toothBox, noteRows, noteLines, addPhrase, saveNd, editNote, dropNote, translate, aiPick, aiArrange,
       retry, photoGrid, photoCount, pickPhotos, dropPhotos, movePhoto, removePhoto, isArmed,
       openLightbox, closeLightbox,
       kindShort: k => KIND_SHORT[k] || k,
     };
   },
-}).mount("#app");
+}).component("teeth-history", actinaTeeth.History).mount("#app");
 </script>
 
 <script>

@@ -26,12 +26,12 @@
   --page-w: 1240px;
   --page-pad: 20px;
 
-  --bg: #0a0d11;
-  --panel: #11151b;
-  --panel-2: #1a2028;
-  --panel-3: #232b35;
-  --line: #242b35;
-  --line-2: #35404d;
+  --bg: #0a1733;
+  --panel: #0f2044;
+  --panel-2: #162b58;
+  --panel-3: #203a72;
+  --line: #1c315f;
+  --line-2: #47608f;
   --text: #e6eaf0;
   --muted: #8e99a8;
   --dim: #6d7886;
@@ -61,6 +61,35 @@
   --r: 12px;
   color-scheme: dark;
 }
+
+/* ДВЕ ТЕМЫ: БЕЛАЯ И ТЁМНО-СИНЯЯ. Работают только там, где подключён theme.js: он
+   ставит data-theme на <html>. Экраны без него остаются на палитре выше,
+   поэтому переводить их можно по одному. Цвет здесь есть ровно у уровней
+   находок: в интерфейсе он больше ничего не означает. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  /* Блоки заметно темнее фона: на #f4f4f4 белое сливалось с белым. */
+  --bg: #fff; --panel: #f5f5f5; --panel-2: #ebebeb; --panel-3: #dcdcdc;
+  --line: #dedede; --line-2: #b0b0b0;
+  --text: #000; --muted: #555; --dim: #666;
+  --accent: #000; --accent-ink: #fff; --accent-soft: #e2e2e2;
+  --indigo: #000; --grad: #000;
+  --ok: #000; --warn: #5c5c5c; --bad: #c93030;
+  --lv-k: #dc3d3d; --lv-v: #dfa000; --lv-n: #a3a3a3;
+  --float: 0 14px 36px rgba(0,0,0,.14), 0 2px 8px rgba(0,0,0,.08);
+}
+:root[data-theme="dark"] {
+  --bg: #0a1733; --panel: #0f2044; --panel-2: #162b58; --panel-3: #203a72;
+  --line: #1c315f; --line-2: #47608f;
+  --text: #fff; --muted: #a9b6d0; --dim: #8c9bba;
+  --accent: #fff; --accent-ink: #0a1733; --accent-soft: #203a72;
+  --indigo: #fff; --grad: #fff;
+  --ok: #fff; --warn: #a9b6d0; --bad: #f06a6a;
+  --lv-k: #f05252; --lv-v: #f0b429; --lv-n: #8391ab;
+  --float: 0 0 0 1px #203a72;
+}
+
+:root[data-theme] .doc-av { color: var(--text); background-color: var(--panel-2); }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -96,7 +125,7 @@ button { font: inherit; cursor: pointer; }
   padding: 11px max(var(--page-pad),
                     calc((100% - var(--page-w)) / 2 + var(--page-pad)));
   border-bottom: 1px solid var(--line);
-  background: rgba(10, 13, 17, .9); backdrop-filter: blur(8px);
+  background: rgba(10,23,51, .9); backdrop-filter: blur(8px);
   position: sticky; top: 0; z-index: 30;
 }
 /* Знак: слово и светящаяся точка. Квадрат с иконкой убран при переносе
