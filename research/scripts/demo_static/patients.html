@@ -126,23 +126,24 @@
         </div>
 
         <h3 class="sect" id="s-studies">{{ t("Снимки") }}</h3>
-        <!-- Строка открывается, только если есть что открывать: у архивной
-             записи адреса нет, и ссылкой она не рисуется. -->
-        <component :is="st.view_url ? 'a' : 'div'" class="study"
-                   :class="{ flat: !st.view_url }"
-                   v-for="st in studies" :key="st.id" :href="st.view_url || null">
-          <span>
+        <!-- Плитка с самим снимком: панораму узнают глазами, а не по подписи.
+             Готовый разбор открывается страницей, остальное крупно тут же. -->
+        <div class="sgrid" v-if="studies.length">
+          <div class="scard" v-for="st in studies" :key="st.id">
+            <component :is="openUrl(st) ? 'a' : 'button'" class="scard-m" :href="openUrl(st) || null"
+                       :type="openUrl(st) ? null : 'button'" :disabled="!openUrl(st) && broken[st.id]" @click="openScan(st)">
+              <img v-if="!broken[st.id]" :src="scanSrc(st)" :alt="t(st.kind_label)" @error="scanLost($event, st)">
+              <span class="noimg" v-else>{{ t(KIND_SHORT[st.kind] || st.kind_label) }}</span>
+            </component>
             <b>{{ t(st.kind_label) }}</b>
-            <span class="sub">{{ fmtDate(st.taken_at || st.uploaded_at) }}</span>
+            <div class="scard-f"><span class="sub">{{ fmtDate(st.taken_at || st.uploaded_at) }}</span>
+              <a class="go" v-if="openUrl(st)" :href="openUrl(st)">{{ t("Открыть разбор") }}</a>
+              <span class="go wait" v-else-if="st.status !== 'archived'">{{ statusText(st) }}</span></div>
             <div class="err" v-if="st.status === 'error'">{{ st.error }}
-              <button class="btn-sm" @click.prevent.stop="retry(st)"
-                      :disabled="retrying === st.id">
-                {{ retrying === st.id ? t("Ставим в очередь…") : t("Повторить") }}</button>
-            </div>
-          </span>
-          <span class="go" v-if="st.status === 'ready' && st.view_url">{{ t("Открыть разбор") }}</span>
-          <span class="go wait" v-else>{{ statusText(st) }}</span>
-        </component>
+              <button class="btn-sm" @click="retry(st)" :disabled="retrying === st.id">
+                {{ retrying === st.id ? t("Ставим в очередь…") : t("Повторить") }}</button></div>
+          </div>
+        </div>
         <div class="empty" v-if="!studies.length">{{ t("Исследований пока нет") }}</div>
 
         <h3 class="sect" id="s-teeth">{{ t("История зубов") }}</h3>
@@ -490,7 +491,7 @@ createApp({
       newOpen: false, moreOpen: false, saving: false, formError: "",
       form: emptyForm(), editing: false, extra: {}, dx: [], docs: [], appt: null, scanFinds: [], scanAt: "",
       cardError: "",
-      patient: null, studies: [], registration: {}, summary: {},
+      patient: null, studies: [], broken: {}, mock: {}, registration: {}, summary: {},
       profile: null, notes: [], free: "", nd: "", ndPrev: null, nedit: null, nsaving: false, nerr: "", narm: "",
       ntab: "Жалобы", ntooth: "", tr: {}, aiOn: false, aiBusy: "", aiRows: [],
       plan: {}, planLoaded: false, composed: null, composing: false,
@@ -567,7 +568,7 @@ createApp({
       try { d = await api(`/api/patients/${id}`); }
       catch (e) { state.cardError = "Карточка не открылась"; return; }
       state.patient = d.patient;
-      state.studies = d.studies;
+      state.studies = actinaMock.studies(d.studies, d.patient); state.broken = {}; state.mock = {};
       state.registration = d.registration || {};
       state.profile = d.profile || null;
       takeNote(d.patient.note);
@@ -1459,6 +1460,14 @@ createApp({
 
     // Просмотр в полный экран: плитка 320 px не даёт разглядеть край
     // реставрации, ради которого снимок и делался.
+    const openUrl = actinaMock.viewUrl;
+    const scanSrc = s => s.mock || state.mock[s.id] || `/api/studies/${s.id}/image`;
+    // То же правило, что на рабочем столе: запасной снимок только демо-карточке.
+    function scanLost(e, s) {
+      const m = actinaMock.study(s, state.patient);
+      if (m && !e.target.src.endsWith(m)) state.mock[s.id] = m; else state.broken[s.id] = true;
+    }
+    function openScan(s) { if (!openUrl(s) && !state.broken[s.id]) openLightbox({ url: scanSrc(s) }); }
     function openLightbox(ph) { state.lightbox = ph; }
     function closeLightbox() { state.lightbox = null; }
     window.addEventListener("keydown", (e) => {
@@ -1483,7 +1492,7 @@ createApp({
       nhead: k => actinaNoteAI.HEADS.find(h => h[0] === k)[lang.value === "uz" ? 1 : 0],
       PHRASES: actinaNoteAI.PHRASES, noteBox, toothBox, noteRows, noteLines, addPhrase, saveNd, editNote, dropNote, translate, aiPick, aiArrange,
       retry, photoGrid, photoCount, pickPhotos, dropPhotos, movePhoto, removePhoto, isArmed,
-      openLightbox, closeLightbox,
+      openLightbox, closeLightbox, openUrl, scanSrc, scanLost, openScan, KIND_SHORT,
       kindShort: k => KIND_SHORT[k] || k,
     };
   },

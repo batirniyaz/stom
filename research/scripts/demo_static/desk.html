@@ -212,7 +212,7 @@
           <!-- Пациент целиком в одном блоке: базовый снимок и под ним лента
                остальных. Процент — доля находок, которые врач уже разобрал. -->
           <article class="shotc" v-for="g in scanRows" :key="g.p.id">
-            <component :is="g.base.view_url ? 'a' : 'button'" class="shotc-m" :href="g.base.view_url || null" @click="openScan($event, g.base)">
+            <component :is="openUrl(g.base) ? 'a' : 'button'" class="shotc-m" :href="openUrl(g.base) || null" @click="openScan($event, g.base)">
               <img v-if="!broken[g.base.id]" :src="scanSrc(g.base)" loading="lazy" @error="scanLost($event, g.base)"
                    :alt="t(g.base.kind_label)">
               <span class="noimg" v-else>{{ t(KINDS[g.base.kind]) }}</span>
@@ -221,7 +221,7 @@
               <span class="pct" v-if="g.pct !== null"><b>{{ g.pct }}%</b><small>{{ t("разобрано") }}</small></span></header>
             <div class="pctbar" v-if="g.pct !== null"><i :style="{ width: g.pct + '%' }"></i></div>
             <div class="strip">
-              <component :is="s.view_url ? 'a' : 'button'" v-for="s in g.all" :key="s.id" :href="s.view_url || null"
+              <component :is="openUrl(s) ? 'a' : 'button'" v-for="s in g.all" :key="s.id" :href="openUrl(s) || null"
                          @click="openScan($event, s)" :title="t(s.kind_label) + ', ' + dmy(s.taken_at || s.uploaded_at)">
                 <img v-if="!broken[s.id]" :src="scanSrc(s)" loading="lazy" @error="scanLost($event, s)" alt="">
                 <span class="noimg" v-else></span>
@@ -572,7 +572,7 @@ createApp({
               api(`/api/patients/${p.id}/appointments`),
               p.studies_count ? api(`/api/patients/${p.id}`) : { studies: [] }]);
             for (const x of a.appointments) appts.push({ ...x, p });
-            for (const x of s.studies) studies.push({ ...x, p });
+            for (const x of actinaMock.studies(s.studies, p)) studies.push({ ...x, p });
           }
         }));
         state.appts = appts; state.studies = studies; state.full = true;
@@ -611,7 +611,7 @@ createApp({
         return `${d}${time(next.at)} ${next.p.last_name}`;
       }
       if (k === "archive") return arcAll.value.length || "";
-      if (k === "scans") return state.patients.reduce((n, p) => n + (p.studies_count || 0), 0) || "";
+      if (k === "scans") return state.full ? state.studies.length || "" : state.patients.reduce((n, p) => n + (p.studies_count || 0), 0) || "";
       if (k === "reports") {
         const n = reports.value.filter(p => !p.last.review.signed).length;
         return n ? `${t("Ждут подписи")}: ${n}` : "";
@@ -642,7 +642,7 @@ createApp({
       const scan = d.studies.find(x => x.kind === "cbct" && x.status === "ready" && x.legacy_case);
       const f = scan && await api(`/api/cbct/findings/${encodeURIComponent(scan.legacy_case)}`).catch(e => { console.warn("находки архива:", e); });
       if (state.arcId !== String(p.id)) return;
-      state.arc = { studies: d.studies, appts: a.appointments, finds: f && f.findings || [], scanAt: scan ? scan.taken_at || scan.uploaded_at : "" };
+      state.arc = { studies: actinaMock.studies(d.studies, d.patient), appts: a.appointments, finds: f && f.findings || [], scanAt: scan ? scan.taken_at || scan.uploaded_at : "" };
     }
     watch(() => arcP.value && arcP.value.id, id => { if (id) loadArc(arcP.value).catch(e => fail(e)); }, { immediate: true });
     const saveTeeth = async fn => { putBack(await actinaNote.update(arcP.value.id, fn)); };
@@ -710,11 +710,12 @@ createApp({
       return [...m.values()].map(list => {
         const all = list.sort((a, b) => shot(b) - shot(a)), fit = all.filter(s => !state.kind || s.kind === state.kind);
         const r = all[0].p.last && all[0].p.last.review;
-        return { p: all[0].p, all, base: fit.find(s => s.view_url) || fit[0],
+        return { p: all[0].p, all, base: fit.find(openUrl) || fit[0],
                  pct: r && r.total ? Math.round(100 * r.reviewed / r.total) : null };
       }).filter(g => g.base).sort((a, b) => shot(b.base) - shot(a.base));
     });
-    const scanSrc = s => state.mock[s.id] || `/api/studies/${s.id}/image`;
+    const openUrl = actinaMock.viewUrl;
+    const scanSrc = s => s.mock || state.mock[s.id] || `/api/studies/${s.id}/image`;
     // Файла на сервере нет: у демо-карточки берём запасной, у остальных плитка.
     // Снимок стоит в карточке дважды, поэтому смотрим, какой адрес упал: вторая
     // ошибка по старому адресу не должна гасить уже подставленную картинку.
@@ -723,7 +724,7 @@ createApp({
       if (m && !e.target.src.endsWith(m)) state.mock[s.id] = m; else state.broken[s.id] = true;
     }
     // Разбор есть не у каждого снимка: архивный просто открываем крупно.
-    function openScan(e, s) { if (!s.view_url && !state.broken[s.id]) state.zoom = s; }
+    function openScan(e, s) { if (!openUrl(s) && !state.broken[s.id]) state.zoom = s; }
 
     /* ---- заключения ---- */
     function levels(l) {
@@ -953,7 +954,7 @@ createApp({
     return {
       ...toRefs(state), t, lang, KINDS, BLOCKS, STATUS, ICD, DOCS, docLang, block, go, nav, tileLine,
       fmt, time, dmy, keyOf, days, agenda, dayDate, pick, shift, dropAppt,
-      scanKinds, scanRows, scanSrc, scanLost, openScan, nextId, pdfUrl, icd, sheet, KINDS2, repKinds, repRows, repPaper, openRep, certPaper, dxMarks, recKinds, reports, levels, reviewWord, viewUrl,
+      scanKinds, scanRows, scanSrc, scanLost, openScan, openUrl, nextId, pdfUrl, icd, sheet, KINDS2, repKinds, repRows, repPaper, openRep, certPaper, dxMarks, recKinds, reports, levels, reviewWord, viewUrl,
       arcP, arcRows, arcYears, arcFeed, saveTeeth,
       records: recs, found, dropRecord, ask, choices, openForm, fillDoc, busy, openPaper, submit,
       doctor, place, openNow, soon, clinicNums, docAv, mapUrl, wx, cities: Object.keys(CITIES), print: () => window.print(), toggleTheme: () => actinaTheme.toggle(),
