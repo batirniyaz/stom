@@ -19,6 +19,7 @@
 <script src="/i18n-uz.js"></script>
 <script src="/i18n.js"></script>
 <script src="/avatar.js"></script>
+<script src="/mock.js"></script>
 <script src="/kit.js"></script>
 <script src="/patient-note.js"></script>
 <script src="/papers.js"></script>
@@ -212,7 +213,7 @@
                остальных. Процент — доля находок, которые врач уже разобрал. -->
           <article class="shotc" v-for="g in scanRows" :key="g.p.id">
             <component :is="g.base.view_url ? 'a' : 'button'" class="shotc-m" :href="g.base.view_url || null" @click="openScan($event, g.base)">
-              <img v-if="!broken[g.base.id]" :src="scanSrc(g.base)" loading="lazy" @error="broken[g.base.id] = true"
+              <img v-if="!broken[g.base.id]" :src="scanSrc(g.base)" loading="lazy" @error="scanLost($event, g.base)"
                    :alt="t(g.base.kind_label)">
               <span class="noimg" v-else>{{ t(KINDS[g.base.kind]) }}</span>
             </component>
@@ -222,7 +223,7 @@
             <div class="strip">
               <component :is="s.view_url ? 'a' : 'button'" v-for="s in g.all" :key="s.id" :href="s.view_url || null"
                          @click="openScan($event, s)" :title="t(s.kind_label) + ', ' + dmy(s.taken_at || s.uploaded_at)">
-                <img v-if="!broken[s.id]" :src="scanSrc(s)" loading="lazy" @error="broken[s.id] = true" alt="">
+                <img v-if="!broken[s.id]" :src="scanSrc(s)" loading="lazy" @error="scanLost($event, s)" alt="">
                 <span class="noimg" v-else></span>
                 <small>{{ t(KINDS[s.kind]) }}</small><small class="d">{{ ["ready", "archived"].includes(s.status) ? dmy(s.taken_at || s.uploaded_at).slice(3) : t(STATUS[s.status] || s.status) }}</small>
               </component>
@@ -494,7 +495,7 @@ createApp({
       appts: [], studies: [], kind: "", query: "",
       month: new Date(now.getFullYear(), now.getMonth(), 1), day: keyOf(now),
       arcId: "", arcYear: 0, arc: { finds: [], scanAt: "", studies: [], appts: [] },
-      form: null, saving: false, armed: "", zoom: null, broken: {}, repKind: "", recKind: "", rep: {},
+      form: null, saving: false, armed: "", zoom: null, broken: {}, mock: {}, repKind: "", recKind: "", rep: {},
     });
     const doctor = reactive(actinaDoctor.read());
 
@@ -713,7 +714,14 @@ createApp({
                  pct: r && r.total ? Math.round(100 * r.reviewed / r.total) : null };
       }).filter(g => g.base).sort((a, b) => shot(b.base) - shot(a.base));
     });
-    const scanSrc = s => `/api/studies/${s.id}/image`;
+    const scanSrc = s => state.mock[s.id] || `/api/studies/${s.id}/image`;
+    // Файла на сервере нет: у демо-карточки берём запасной, у остальных плитка.
+    // Снимок стоит в карточке дважды, поэтому смотрим, какой адрес упал: вторая
+    // ошибка по старому адресу не должна гасить уже подставленную картинку.
+    function scanLost(e, s) {
+      const m = actinaMock.study(s, s.p);
+      if (m && !e.target.src.endsWith(m)) state.mock[s.id] = m; else state.broken[s.id] = true;
+    }
     // Разбор есть не у каждого снимка: архивный просто открываем крупно.
     function openScan(e, s) { if (!s.view_url && !state.broken[s.id]) state.zoom = s; }
 
@@ -945,7 +953,7 @@ createApp({
     return {
       ...toRefs(state), t, lang, KINDS, BLOCKS, STATUS, ICD, DOCS, docLang, block, go, nav, tileLine,
       fmt, time, dmy, keyOf, days, agenda, dayDate, pick, shift, dropAppt,
-      scanKinds, scanRows, scanSrc, openScan, nextId, pdfUrl, icd, sheet, KINDS2, repKinds, repRows, repPaper, openRep, certPaper, dxMarks, recKinds, reports, levels, reviewWord, viewUrl,
+      scanKinds, scanRows, scanSrc, scanLost, openScan, nextId, pdfUrl, icd, sheet, KINDS2, repKinds, repRows, repPaper, openRep, certPaper, dxMarks, recKinds, reports, levels, reviewWord, viewUrl,
       arcP, arcRows, arcYears, arcFeed, saveTeeth,
       records: recs, found, dropRecord, ask, choices, openForm, fillDoc, busy, openPaper, submit,
       doctor, place, openNow, soon, clinicNums, docAv, mapUrl, wx, cities: Object.keys(CITIES), print: () => window.print(), toggleTheme: () => actinaTheme.toggle(),

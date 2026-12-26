@@ -18,6 +18,7 @@
 <script src="/i18n.js"></script>
 <!-- Портреты пациентов: один генератор на список, карточку и шапку. -->
 <script src="/avatar.js"></script>
+<script src="/mock.js"></script>
 <script src="/patient-note.js"></script>
 <script src="/papers.js"></script>
 <script src="/teeth.js"></script>
@@ -258,7 +259,7 @@
             <div class="pslot-h">{{ t(sl.label) }}</div>
             <div class="pshot" v-for="ph in sl.items" :key="ph.id">
               <img :src="ph.url" :alt="sl.label" loading="lazy" @click="openLightbox(ph)">
-              <div class="pshot-b">
+              <div class="pshot-b" v-if="!ph.mock">
                 <span>{{ fmtDate(ph.taken_at || ph.uploaded_at) }}</span>
                 <button class="pdel" :class="{ armed: isArmed(ph) }"
                         @click.stop="removePhoto(ph)" :title="t('Удалить снимок')"
@@ -1377,7 +1378,7 @@ createApp({
       state.photos = []; state.photoError = "";
       try {
         const d = await api(`/api/patients/${id}/photos`);
-        state.photos = d.photos || [];
+        state.photos = d.photos && d.photos.length ? d.photos : actinaMock.photos(state.patient);
         state.photoSlots = d.slots || [];
       } catch (e) { state.photoError = e.message; }
     }
