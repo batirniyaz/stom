@@ -25,7 +25,11 @@
   function study(s, p) {
     if (s && s.mock) return s.mock;
     const n = COUNT[s && s.kind];
-    if (!n || !p || !p.is_example) return "";
+    // Не демо: показываем только его собственное. У разобранного КЛКТ файл —
+    // архив срезов, картинкой он не отдаётся, зато есть панорама из того же тома.
+    if (p && !p.is_example) return s.kind === "cbct" && s.status === "ready" && s.legacy_case
+      ? `/api/cbct/panorama/${encodeURIComponent(s.legacy_case)}` : "";
+    if (!n || !p) return "";
     return `/mock/${s.kind}-${hash(s.id) % n + 1}.jpg`;
   }
 
