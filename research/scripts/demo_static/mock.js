@@ -23,10 +23,25 @@
 
   /** Запасной снимок исследования. "" — запасного нет, остаётся плитка. */
   function study(s, p) {
+    if (s && s.mock) return s.mock;
     const n = COUNT[s && s.kind];
     if (!n || !p || !p.is_example) return "";
     return `/mock/${s.kind}-${hash(s.id) % n + 1}.jpg`;
   }
+
+  /** Исследования карточки. Демо-пациенту без панорамы добавляем её: 2D-снимок
+   *  на показе должен быть у каждого. Настоящему список не меняем. */
+  function studies(list, p) {
+    if (!p || !p.is_example || list.some(s => s.kind === "opg")) return list;
+    const at = list.length ? list[0].taken_at || list[0].uploaded_at : p.created_at;
+    const pano = { id: "mock-opg-" + p.id, patient_id: p.id, kind: "opg", kind_label: "Панорамный снимок (ОПТГ)",
+                   status: "archived", taken_at: at, uploaded_at: at, view_url: "",
+                   mock: `/mock/opg-${hash(p.id) % COUNT.opg + 1}.jpg` };
+    return [...list.slice(0, 1), pano, ...list.slice(1)];
+  }
+
+  /** Разбор открываем, только когда он готов: у очереди и ошибки страницы нет. */
+  const viewUrl = s => s.status === "ready" && s.view_url || "";
 
   /** Фотопротокол демо-карточки, в которой нет ни одного своего фото. */
   function photos(p) {
@@ -37,5 +52,5 @@
     return [...FACE.map(k => one(k, `${no}-${k}`)), ...MOUTH.map(k => one(k, `${k}-${v}`))];
   }
 
-  window.actinaMock = { study, photos };
+  window.actinaMock = { study, studies, viewUrl, photos };
 })();
